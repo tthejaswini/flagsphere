@@ -46,6 +46,10 @@ class RedisClient:
         self._connect()
 
     def _connect(self):
+        if not settings.REDIS_ENABLED:
+            self.client = MockRedis()
+            self.is_connected = False
+            return
         try:
             r = redis.Redis(
                 host=settings.REDIS_HOST,
@@ -92,6 +96,12 @@ class RedisClient:
             return 0
         except Exception:
             return 0
+
+    def keys(self, pattern: str = "*") -> list:
+        try:
+            return list(self.client.keys(pattern))
+        except Exception:
+            return []
 
     def incrby(self, key: str, amount: int = 1) -> int:
         try:

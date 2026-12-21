@@ -1,6 +1,8 @@
+import json
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 from typing import List, Dict, Any
+from app.core.auth import get_current_user, actor_name
 from app.core.database import get_db
 from app.models.models import Flag, Environment, TargetingRule, UserGroupMembership
 from app.schemas.schemas import TargetingRuleCreate, TargetingRuleResponse
@@ -9,8 +11,18 @@ from app.services.cache import invalidate_flag_cache
 
 router = APIRouter(tags=["Targeting & Rollouts"])
 
+
+def _parse_value(raw: str) -> Any:
+    """Query-string values arrive as text; turn them back into a real boolean/number/JSON value."""
+    try:
+        return json.loads(raw)
+    except (ValueError, TypeError):
+        return raw
+
+
 @router.post("/flags/{key}/rules", response_model=TargetingRuleResponse)
-def add_targeting_rule(key: str, rule_in: TargetingRuleCreate, actor: str = "Admin User", db: Session = Depends(get_db)):
+def add_targeting_rule(key: str, rule_in: TargetingRuleCreate, current_user: dict = Depends(get_current_user), db: Session = Depends(get_db)):
+    actor = actor_name(current_user)
     flag = db.query(Flag).filter(Flag.key == key).first()
     if not flag:
         raise HTTPException(status_code=404, detail=f"Flag '{key}' not found.")
@@ -49,10 +61,12 @@ def update_percentage_rollout(
     key: str,
     environment_key: str,
     percentage: int,
-    serve_value: Any = True,
-    actor: str = "Admin User",
+    serve_value: str = "true",
+    current_user: dict = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
+    actor = actor_name(current_user)
+    serve_value = _parse_value(serve_value)   # "true" -> True, "20" -> 20, '{"a":1}' -> dict
     if not (0 <= percentage <= 100):
         raise HTTPException(status_code=400, detail="Percentage must be between 0 and 100.")
 
@@ -103,7 +117,8 @@ def update_percentage_rollout(
     return {"flag_key": flag.key, "environment": env.key, "percentage": percentage, "serve_value": serve_value}
 
 @router.delete("/rules/{rule_id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_targeting_rule(rule_id: int, actor: str = "Admin User", db: Session = Depends(get_db)):
+def delete_targeting_rule(rule_id: int, current_user: dict = Depends(get_current_user), db: Session = Depends(get_db)):
+    actor = actor_name(current_user)
     rule = db.query(TargetingRule).filter(TargetingRule.id == rule_id).first()
     if not rule:
         raise HTTPException(status_code=404, detail=f"Rule ID {rule_id} not found.")

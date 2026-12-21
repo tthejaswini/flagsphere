@@ -15,7 +15,10 @@ from sqlalchemy.orm import Session
 from app.core.database import get_db
 
 # ── Config ────────────────────────────────────────────────────────────────────
-SECRET_KEY = os.environ.get("JWT_SECRET_KEY", "featureflags-super-secret-key-change-in-prod")
+# In production set JWT_SECRET_KEY. Without it, a random key is made at start-up
+# (safe, but everyone is logged out whenever the server restarts).
+import secrets
+SECRET_KEY = os.environ.get("JWT_SECRET_KEY") or secrets.token_urlsafe(48)
 ALGORITHM  = "HS256"
 ACCESS_TOKEN_EXPIRE_MINUTES = 60 * 8   # 8 hours
 
@@ -71,3 +74,10 @@ def get_current_user(
         "email":        user.email,
         "display_name": user.display_name,
     }
+
+
+def actor_name(user: Optional[dict]) -> str:
+    """Name written in the audit log for whoever made a change."""
+    if user:
+        return user.get("display_name") or user.get("username") or "Unknown"
+    return "Unknown"

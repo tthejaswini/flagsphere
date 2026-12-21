@@ -1,6 +1,9 @@
 import datetime
-from fastapi import FastAPI
+import os
+from contextlib import asynccontextmanager
+from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from app.core.auth import get_current_user
 from app.core.config import settings
 from app.core.database import engine, Base, SessionLocal
 from app.models.models import Environment, Flag, TargetingRule, UserGroupMembership, User
@@ -11,39 +14,56 @@ from app.routers import health, environments, flags, targeting, evaluate, audit,
 # Initialize Database Schema
 Base.metadata.create_all(bind=engine)
 
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    seed_initial_data()
+    yield
+
+
 app = FastAPI(
     title=settings.PROJECT_NAME,
     version=settings.VERSION,
-    description="Application Feature Planning and Release Governance System REST API"
+    description="Application Feature Planning and Release Governance System REST API",
+    lifespan=lifespan,
 )
 
-# Configure CORS
+# CORS: the browser app sends a Bearer token (not cookies), so credentials are off.
+# Set CORS_ORIGINS="https://theja.win,https://example.com" to restrict; default is open.
+_origins = [o.strip() for o in os.environ.get("CORS_ORIGINS", "*").split(",") if o.strip()]
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
+    allow_origins=_origins,
+    allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
 )
 
-# Register Routers
+# Register Routers.
+# Public: health check, flag evaluation (for SDKs), and login/register.
+# Everything else needs a logged-in user.
+_private = [Depends(get_current_user)]
 app.include_router(health.router)
-app.include_router(environments.router)
-app.include_router(flags.router)
-app.include_router(targeting.router)
 app.include_router(evaluate.router)
-app.include_router(audit.router)
-app.include_router(analytics.router)
-app.include_router(cleanup.router)
-# Added the auth router here:
 app.include_router(auth.router)
+for _r in (environments, flags, targeting, audit, analytics, cleanup):
+    app.include_router(_r.router, dependencies=_private)
 
 
-@app.on_event("startup")
+DEMO_USERNAME = "demo"
+DEMO_PASSWORD = "demo1234"
+
+
 def seed_initial_data():
     """Seeds default environments and demonstration feature flags on server launch."""
     db = SessionLocal()
     try:
+        # 0. A ready-made demo login, so visitors can look around without signing up.
+        from app.core.auth import hash_password
+        if not db.query(User).filter(User.username == DEMO_USERNAME).first():
+            db.add(User(username=DEMO_USERNAME, email="demo@flagsphere.example",
+                        display_name="Demo User", hashed_password=hash_password(DEMO_PASSWORD)))
+            db.commit()
+
         # 1. Seed Environments
         if db.query(Environment).count() == 0:
             env_dev = Environment(key="development", name="Development", description="Local dev environment", is_default=True)

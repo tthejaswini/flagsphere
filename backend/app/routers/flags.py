@@ -4,7 +4,7 @@ from typing import List, Optional
 import datetime
 
 from app.core.database import get_db
-from app.core.auth import get_current_user
+from app.core.auth import get_current_user, actor_name as _actor
 from app.models.models import Flag, FlagVersion, TargetingRule, AuditLog
 from app.schemas.schemas import FlagCreate, FlagUpdate, FlagResponse
 from app.services.audit import record_audit
@@ -13,11 +13,6 @@ from app.services.cache import invalidate_flag_cache
 router = APIRouter(prefix="/flags", tags=["Feature Flags"])
 
 
-# ── Helper: extract actor name from current_user or fallback ──────────────────
-def _actor(current_user: Optional[dict]) -> str:
-    if current_user:
-        return current_user.get("display_name") or current_user.get("username") or "Admin User"
-    return "Admin User"
 
 
 # ── GET all flags ─────────────────────────────────────────────────────────────
