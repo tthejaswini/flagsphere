@@ -30,6 +30,12 @@ export default function FlagsPage({ activeEnv }) {
   };
 
   useEffect(() => { load(); }, []);
+  useEffect(() => {                       // Esc closes the dialog
+    if (!showCreate) return;
+    const onKey = (e) => e.key === "Escape" && setShowCreate(false);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [showCreate]);
 
   const filtered = flags.filter(f => {
     if (tab === "Enabled"  && !f.is_enabled) return false;
@@ -151,7 +157,7 @@ export default function FlagsPage({ activeEnv }) {
 
       {/* Create Flag Modal */}
       {showCreate && (
-        <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.6)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 1000, padding: 12 }}>
+        <div role="dialog" aria-modal="true" aria-label="Create feature flag" onClick={e => e.target === e.currentTarget && setShowCreate(false)} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.6)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 1000, padding: 12 }}>
           <div className="card" style={{ width: "min(520px, 100%)", padding: 28, maxHeight: "90vh", overflowY: "auto" }}>
             <div style={{ fontSize: 18, fontWeight: 700, color: "var(--text)", marginBottom: 20 }}>Create Feature Flag</div>
             {createErr && <div style={{ background: "rgba(239,68,68,0.1)", border: "1px solid rgba(239,68,68,0.3)", color: "var(--red)", borderRadius: 8, padding: "8px 12px", fontSize: 13, marginBottom: 14 }}>{createErr}</div>}

@@ -1,26 +1,40 @@
-import React, { useState, useEffect } from "react";
-import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import React, { useState, useEffect, Suspense, lazy } from "react";
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from "react-router-dom";
 
 import Sidebar  from "./components/Sidebar";
 import Navbar   from "./components/Navbar";
 import Toaster  from "./components/Toaster";
+import ErrorBoundary from "./components/ErrorBoundary";
 
 import LandingPage  from "./pages/LandingPage";
 import LoginPage    from "./pages/LoginPage";
 import RegisterPage from "./pages/RegisterPage";
 
-import DashboardPage    from "./pages/DashboardPage";
-import FlagsPage        from "./pages/FlagsPage";
-import FlagDetailPage   from "./pages/FlagDetailPage";
-import EnvironmentsPage from "./pages/EnvironmentsPage";
-import AuditLogPage     from "./pages/AuditLogPage";
-import SandboxPage      from "./pages/SandboxPage";
-import AnalyticsPage    from "./pages/AnalyticsPage";
-import CleanupPage      from "./pages/CleanupPage";
-import SettingsPage     from "./pages/SettingsPage";
+const DashboardPage = lazy(() => import("./pages/DashboardPage"));
+const FlagsPage = lazy(() => import("./pages/FlagsPage"));
+const FlagDetailPage = lazy(() => import("./pages/FlagDetailPage"));
+const EnvironmentsPage = lazy(() => import("./pages/EnvironmentsPage"));
+const AuditLogPage = lazy(() => import("./pages/AuditLogPage"));
+const SandboxPage = lazy(() => import("./pages/SandboxPage"));
+const AnalyticsPage = lazy(() => import("./pages/AnalyticsPage"));
+const CleanupPage = lazy(() => import("./pages/CleanupPage"));
+const SettingsPage = lazy(() => import("./pages/SettingsPage"));
 
 // Shell shown when authenticated
+const TITLES = { dashboard: "Overview", flags: "Feature Flags", sandbox: "Sandbox", analytics: "Analytics", environments: "Environments", cleanup: "Cleanup", audit: "Audit Log", settings: "Settings" };
+
+// Keep the browser tab title in step with the page.
+function useTitle() {
+  const { pathname } = useLocation();
+  useEffect(() => {
+    const [first, second] = pathname.split("/").filter(Boolean);
+    const page = first === "flags" && second ? second : TITLES[first];
+    document.title = page ? `${page} · FlagSphere` : "FlagSphere";
+  }, [pathname]);
+}
+
 function AuthenticatedShell({ onLogout }) {
+  useTitle();
   const [activeEnv, setActiveEnv] = useState(() => localStorage.getItem("def_env") || "development");
   const [menuOpen, setMenuOpen] = useState(false);
 
@@ -31,6 +45,8 @@ function AuthenticatedShell({ onLogout }) {
       <div className="shell-main">
         <Navbar activeEnv={activeEnv} setActiveEnv={setActiveEnv} onLogout={onLogout} onMenu={() => setMenuOpen(true)} />
         <main className="shell-scroll">
+          <ErrorBoundary>
+          <Suspense fallback={<div className="center-note">Loading…</div>}>
           <Routes>
             <Route path="/dashboard"    element={<DashboardPage  activeEnv={activeEnv} />} />
             <Route path="/flags"        element={<FlagsPage      activeEnv={activeEnv} />} />
@@ -43,6 +59,8 @@ function AuthenticatedShell({ onLogout }) {
             <Route path="/settings"     element={<SettingsPage onLogout={onLogout} />} />
             <Route path="*"             element={<Navigate to="/dashboard" replace />} />
           </Routes>
+          </Suspense>
+          </ErrorBoundary>
         </main>
       </div>
     </div>

@@ -1,27 +1,41 @@
+import re
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordRequestForm
-from pydantic import BaseModel, field_validator
+from pydantic import BaseModel, Field, field_validator
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
+from app.core.ratelimit import rate_limit
 from app.core.auth import hash_password, verify_password, create_access_token, get_current_user
 from app.models.models import User
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
 
+# Slow down password guessing and mass sign-ups (per client address).
+_login_limit = rate_limit("login", limit=10, window=60)
+_register_limit = rate_limit("register", limit=6, window=60)
+
 
 # ── Schemas ───────────────────────────────────────────────────────────────────
 class RegisterRequest(BaseModel):
-    username:     str
-    email:        str
-    display_name: str
-    password:     str
+    username:     str = Field(..., max_length=50)
+    email:        str = Field(..., max_length=200)
+    display_name: str = Field(..., max_length=100)
+    password:     str = Field(..., max_length=128)
 
     @field_validator("password")
     @classmethod
     def password_min_length(cls, v):
         if len(v) < 6:
             raise ValueError("Password must be at least 6 characters.")
+        return v
+
+    @field_validator("email")
+    @classmethod
+    def email_looks_valid(cls, v):
+        v = v.strip().lower()
+        if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", v):
+            raise ValueError("Enter a valid email address.")
         return v
 
     @field_validator("username")
@@ -44,7 +58,7 @@ class TokenResponse(BaseModel):
 
 
 # ── REGISTER ──────────────────────────────────────────────────────────────────
-@router.post("/register", response_model=TokenResponse, status_code=status.HTTP_201_CREATED)
+@router.post("/register", response_model=TokenResponse, status_code=status.HTTP_201_CREATED, dependencies=[Depends(_register_limit)])
 def register(body: RegisterRequest, db: Session = Depends(get_db)):
     """
     Self-registration: creates a new user account and returns a JWT token.
@@ -78,7 +92,7 @@ def register(body: RegisterRequest, db: Session = Depends(get_db)):
 
 
 # ── LOGIN ─────────────────────────────────────────────────────────────────────
-@router.post("/login", response_model=TokenResponse)
+@router.post("/login", response_model=TokenResponse, dependencies=[Depends(_login_limit)])
 def login(form_data: OAuth2PasswordRequestForm = Depends(), db: Session = Depends(get_db)):
     """
     Login with username + password (form-encoded). Returns a JWT bearer token.
@@ -116,8 +130,8 @@ def get_me(current_user: dict = Depends(get_current_user)):
 
 # ── CHANGE PASSWORD ───────────────────────────────────────────────────────────
 class ChangePasswordRequest(BaseModel):
-    current_password: str
-    new_password: str
+    current_password: str = Field(..., max_length=128)
+    new_password: str = Field(..., max_length=128)
 
     @field_validator("new_password")
     @classmethod

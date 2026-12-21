@@ -38,6 +38,15 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+@app.middleware("http")
+async def security_headers(request, call_next):
+    response = await call_next(request)
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("Referrer-Policy", "no-referrer")
+    response.headers.setdefault("Cache-Control", "no-store")   # answers can be private or change at any moment
+    return response
+
+
 # Register Routers.
 # Public: health check, flag evaluation (for SDKs), and login/register.
 # Everything else needs a logged-in user.

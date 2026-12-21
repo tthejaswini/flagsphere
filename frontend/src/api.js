@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { errorText } from './lib';
 
 // In production (Vercel), set VITE_API_URL to your Render backend URL.
 // Locally it falls back to http://localhost:8000 automatically.
@@ -53,7 +54,8 @@ async function fetchJSON(endpoint, options = {}) {
     }
     if (!res.ok) {
       const err = await res.json().catch(() => ({ detail: res.statusText }));
-      throw new Error(err.detail || "API Request Failed");
+      // 422 = the server rejected a value; its detail is a list, so turn it into one sentence
+      throw new Error(errorText({ response: { data: err } }, res.status === 429 ? "Too many requests. Please wait a minute." : "Request failed."));
     }
     
     if (res.status === 204) return null;

@@ -573,3 +573,7 @@ html:not([data-theme="dark"]) .auth-primary:hover:not(:disabled) { background: v
 .env-table tr.here td { font-weight: 700; }
 
 .detail-switch { display: inline-flex; align-items: center; gap: 10px; font-weight: 700; font-size: 14px; color: var(--text); }
+
+/* Keyboard users need to see where they are. */
+:focus-visible { outline: 2px solid var(--accent) !important; outline-offset: 2px; }
+.auth-card input:focus-visible, .field input:focus-visible, .field select:focus-visible, .search-box:focus-visible { outline-offset: 0; }

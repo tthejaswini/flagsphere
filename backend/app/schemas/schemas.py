@@ -1,6 +1,10 @@
-from pydantic import BaseModel, Field
-from typing import Optional, Any, List, Dict
+from pydantic import BaseModel, Field, field_validator, model_validator
+from typing import Optional, Any, List, Dict, Literal
 import datetime
+
+# Keys appear in URLs, cache keys and analytics, so keep them simple and predictable.
+KEY_PATTERN = r"^[a-z0-9][a-z0-9_.-]{0,98}$"
+FLAG_TYPES = ("boolean", "string", "number", "json")
 
 # --- Environment Schemas ---
 class EnvironmentBase(BaseModel):
@@ -10,7 +14,9 @@ class EnvironmentBase(BaseModel):
     is_default: bool = False
 
 class EnvironmentCreate(EnvironmentBase):
-    pass
+    key: str = Field(..., pattern=KEY_PATTERN, description="lowercase letters, digits, _ - .")
+    name: str = Field(..., min_length=1, max_length=100)
+    description: Optional[str] = Field(default=None, max_length=255)
 
 class EnvironmentResponse(EnvironmentBase):
     id: int
@@ -29,7 +35,27 @@ class TargetingRuleBase(BaseModel):
     is_active: bool = True
 
 class TargetingRuleCreate(TargetingRuleBase):
-    pass
+    priority: int = Field(default=1, ge=1, le=100)
+    rule_type: Literal["user_whitelist", "group_membership", "percentage_rollout", "environment_override"]
+
+    @model_validator(mode="after")
+    def check_rule_value(self):
+        v, t = self.rule_value, self.rule_type
+        if t == "user_whitelist":
+            ids = v.get("user_ids")
+            if not isinstance(ids, list) or not all(isinstance(i, str) and i for i in ids) or len(ids) > 1000:
+                raise ValueError("user_whitelist needs rule_value.user_ids: a list of user ID strings.")
+        elif t == "group_membership":
+            groups = v.get("groups")
+            if not isinstance(groups, list) or not all(isinstance(g, str) and g for g in groups):
+                raise ValueError("group_membership needs rule_value.groups: a list of group names.")
+        elif t == "percentage_rollout":
+            pct = v.get("percentage")
+            if isinstance(pct, bool) or not isinstance(pct, int) or not 0 <= pct <= 100:
+                raise ValueError("percentage_rollout needs rule_value.percentage: a whole number from 0 to 100.")
+        elif t == "environment_override" and "override_value" not in v:
+            raise ValueError("environment_override needs rule_value.override_value.")
+        return self
 
 class TargetingRuleResponse(TargetingRuleBase):
     id: int
@@ -51,7 +77,30 @@ class FlagBase(BaseModel):
     owner_team: str = "Core Platform"
 
 class FlagCreate(FlagBase):
-    pass
+    key: str = Field(..., pattern=KEY_PATTERN, description="lowercase letters, digits, _ - .")
+    name: str = Field(..., min_length=1, max_length=150)
+    type: Literal["boolean", "string", "number", "json"] = "boolean"
+    description: Optional[str] = Field(default=None, max_length=2000)
+    owner_team: str = Field(default="Core Platform", min_length=1, max_length=100)
+
+    @field_validator("owner_team", mode="before")
+    @classmethod
+    def blank_owner_means_default(cls, v):
+        # The form leaves this empty when the user skips it.
+        return v.strip() if isinstance(v, str) and v.strip() else "Core Platform"
+
+    @model_validator(mode="after")
+    def default_matches_type(self):
+        v, t = self.default_value, self.type
+        ok = {
+            "boolean": isinstance(v, bool),
+            "string": isinstance(v, str),
+            "number": isinstance(v, (int, float)) and not isinstance(v, bool),
+            "json": isinstance(v, (dict, list)),
+        }[t]
+        if not ok:
+            raise ValueError(f"default_value must be a {t} for a {t} flag.")
+        return self
 
 class FlagUpdate(BaseModel):
     name: Optional[str] = None

@@ -65,11 +65,19 @@ The first start creates three environments, four example flags and a `demo` user
 ## Tests
 
 ```bash
-cd backend && pip install pytest httpx && pytest      # 25 API and engine tests, throwaway database
+cd backend && pip install pytest httpx && pytest      # 36 API, safety and engine tests, throwaway database
 
 # Browser smoke test: sign-up, login, toggle, rollout, sandbox, analytics, audit, phone menu
-cd frontend && npm i -D playwright && npx playwright install chromium && node e2e/smoke.mjs
+cd frontend && npm i -D playwright && npx playwright install chromium && node e2e/smoke.mjs && node e2e/create-flag.mjs
 ```
+
+## Safety
+
+- Keys must be lowercase letters, digits and `_ - .`, so they are safe in URLs, caches and analytics. A flag's default value must match its type, and rule values are checked.
+- Login, sign-up and `/evaluate` are rate limited per client address.
+- Unknown flags are never counted or cached, so nobody can fill memory with made-up names.
+- Analytics show only real evaluations. Nothing is ever invented.
+- A ready-made GitHub Actions workflow is in `docs/github-actions-ci.yml`. To switch it on, move it to `.github/workflows/ci.yml` (pushing a workflow file needs a token or login with workflow permission).
 
 ## Deploying
 

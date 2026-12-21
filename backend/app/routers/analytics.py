@@ -26,16 +26,6 @@ def get_flag_analytics(flag_key: str, environment_key: str = "production", db: S
     total = sum(r.eval_count for r in records)
     points = [AnalyticsPoint(time_bucket=r.time_bucket, eval_count=r.eval_count) for r in records]
 
-    # If no recorded analytics exist yet, return sample baseline
-    if not points:
-        import datetime
-        now = datetime.datetime.utcnow()
-        points = [
-            AnalyticsPoint(time_bucket=(now - datetime.timedelta(hours=i)).strftime("%Y-%m-%d-%H"), eval_count=10 + i * 5)
-            for i in range(7, -1, -1)
-        ]
-        total = sum(p.eval_count for p in points)
-
     return AnalyticsResponse(
         flag_key=flag_key,
         environment_key=environment_key,

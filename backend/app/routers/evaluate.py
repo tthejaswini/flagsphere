@@ -2,6 +2,7 @@ import time
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 from app.core.database import get_db
+from app.core.ratelimit import rate_limit
 from app.schemas.schemas import EvaluationRequest, EvaluationResponse
 from app.services.evaluation import evaluate_flag
 from app.services.cache import get_cached_evaluation, set_cached_evaluation
@@ -9,7 +10,13 @@ from app.services.analytics import record_evaluation_metric
 
 router = APIRouter(prefix="/evaluate", tags=["Flag Evaluation API"])
 
-@router.post("", response_model=EvaluationResponse)
+# This endpoint is public so apps can call it, so cap how often one client may.
+_eval_limit = rate_limit("evaluate", limit=600, window=60)
+# Answers for flags or environments that do not exist are not cached or counted:
+# otherwise anyone could fill memory with made-up names.
+_UNKNOWN = {"FLAG_NOT_FOUND", "ENVIRONMENT_NOT_FOUND_DEFAULT_FALLBACK"}
+
+@router.post("", response_model=EvaluationResponse, dependencies=[Depends(_eval_limit)])
 def evaluate_feature_flag(req: EvaluationRequest, db: Session = Depends(get_db)):
     start_time = time.perf_counter()
 
@@ -46,11 +53,11 @@ def evaluate_feature_flag(req: EvaluationRequest, db: Session = Depends(get_db))
         "reason": reason
     }
 
-    # 3. Cache Evaluation Result
-    set_cached_evaluation(req.flag_key, req.environment, user_id, response_payload)
-
-    # 4. Record Evaluation Analytics Metric
-    record_evaluation_metric(req.flag_key, req.environment)
+    if reason not in _UNKNOWN:
+        # 3. Cache Evaluation Result
+        set_cached_evaluation(req.flag_key, req.environment, user_id, response_payload)
+        # 4. Record Evaluation Analytics Metric
+        record_evaluation_metric(req.flag_key, req.environment)
 
     return EvaluationResponse(
         flag_key=req.flag_key,

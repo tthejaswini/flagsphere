@@ -93,7 +93,7 @@ The frontend keeps the token in `localStorage` and `api.js` attaches it to every
 
 ## 8. Tests
 
-`backend/tests/` has 25 tests. `conftest.py` points the app at a throwaway database before it starts, so tests never touch real data.
+`backend/tests/` has 36 tests. `conftest.py` points the app at a throwaway database before it starts, so tests never touch real data.
 
 Two real bugs were found by writing tests:
 
@@ -101,6 +101,14 @@ Two real bugs were found by writing tests:
 - The analytics button crashed whenever Redis wasn't running, which is always on the free host.
 
 `frontend/e2e/smoke.mjs` drives a real browser through sign-up, login, a toggle, a rollout, the sandbox, analytics, the audit log and the phone menu.
+
+**Making it safe to expose.** `/evaluate` has to be public so apps can call it, which means strangers can too. Three small defences:
+
+1. **Validation** (`schemas/schemas.py`): reject keys like `a:b` or `a/b` that would confuse URLs and caches, and check each rule's value. Bad input becomes a clear 422 instead of corrupt data.
+2. **Rate limiting** (`core/ratelimit.py`): at most N requests per minute per address, so passwords can't be guessed quickly.
+3. **No unbounded memory:** answers for flags that don't exist aren't cached or counted. Otherwise a script could invent a million flag names.
+
+Writing the test for point 3 uncovered another bug: the analytics endpoint used to invent sample numbers when a flag had no data. Never show made-up data as if it were real.
 
 ## 9. Exercises
 

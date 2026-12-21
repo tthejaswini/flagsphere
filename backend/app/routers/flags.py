@@ -1,5 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 from typing import List, Optional
 import datetime
 
@@ -18,7 +18,7 @@ router = APIRouter(prefix="/flags", tags=["Feature Flags"])
 # ── GET all flags ─────────────────────────────────────────────────────────────
 @router.get("", response_model=List[FlagResponse])
 def list_flags(environment: Optional[str] = None, db: Session = Depends(get_db)):
-    return db.query(Flag).all()
+    return db.query(Flag).options(selectinload(Flag.targeting_rules)).order_by(Flag.id).all()
 
 
 # ── GET single flag ───────────────────────────────────────────────────────────
