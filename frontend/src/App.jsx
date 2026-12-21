@@ -3,6 +3,7 @@ import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 
 import Sidebar  from "./components/Sidebar";
 import Navbar   from "./components/Navbar";
+import Toaster  from "./components/Toaster";
 
 import LandingPage  from "./pages/LandingPage";
 import LoginPage    from "./pages/LoginPage";
@@ -25,6 +26,7 @@ function AuthenticatedShell({ onLogout }) {
 
   return (
     <div className="shell">
+      <Toaster />
       <Sidebar open={menuOpen} onClose={() => setMenuOpen(false)} />
       <div className="shell-main">
         <Navbar activeEnv={activeEnv} setActiveEnv={setActiveEnv} onLogout={onLogout} onMenu={() => setMenuOpen(true)} />

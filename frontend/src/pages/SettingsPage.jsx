@@ -53,7 +53,7 @@ export default function SettingsPage({ onLogout }) {
   };
 
   // All styles use CSS variables
-  const card  = { background: "var(--bg-card)", border: "1px solid var(--border)", borderRadius: 12, padding: "28px 32px", marginBottom: 20 };
+  const card  = { background: "var(--bg-card)", border: "1px solid var(--border)", borderRadius: 14, padding: "22px", marginBottom: 18 };
   const sTitle = { fontSize: 16, fontWeight: 700, color: "var(--text)", marginBottom: 4 };
   const sSub   = { fontSize: 13, color: "var(--text-muted)", marginBottom: 22 };
   const inp    = {
@@ -64,7 +64,7 @@ export default function SettingsPage({ onLogout }) {
     fontFamily: "inherit", outline: "none",
   };
   const lbl   = { fontSize: 12, fontWeight: 600, color: "var(--text-muted)", display: "block", marginBottom: 6 };
-  const grid2 = { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16, marginBottom: 16 };
+  const grid2 = { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(230px, 1fr))", gap: 16, marginBottom: 16 };
   const btn   = {
     background: "var(--accent)", color: "#fff", border: "none",
     borderRadius: 8, padding: "9px 20px", fontSize: 13,
@@ -72,7 +72,7 @@ export default function SettingsPage({ onLogout }) {
   };
 
   return (
-    <div style={{ padding: "28px 32px", maxWidth: 820, margin: "0 auto" }}>
+    <div className="page" style={{ maxWidth: 820 }}>
 
       {/* Header */}
       <div style={{ display: "flex", alignItems: "center", gap: 14, marginBottom: 28 }}>
@@ -81,7 +81,7 @@ export default function SettingsPage({ onLogout }) {
         </div>
         <div>
           <div style={{ fontSize: 22, fontWeight: 800, color: "var(--text)" }}>Settings</div>
-          <div style={{ fontSize: 13, color: "var(--text-muted)" }}>Manage your profile, appearance, notifications, and security preferences.</div>
+          <div style={{ fontSize: 13, color: "var(--text-muted)" }}>Your account, appearance and password.</div>
         </div>
       </div>
 
@@ -153,7 +153,7 @@ export default function SettingsPage({ onLogout }) {
           </div>
           <div style={{ marginBottom: 20 }}>
             <label style={lbl}>Confirm Password</label>
-            <input type="password" style={{ ...inp, maxWidth: "calc(50% - 8px)" }} value={pw.confirm} onChange={e => setPw(p => ({ ...p, confirm: e.target.value }))} required placeholder="Confirm new password" />
+            <input type="password" style={{ ...inp, maxWidth: 360 }} value={pw.confirm} onChange={e => setPw(p => ({ ...p, confirm: e.target.value }))} required placeholder="Confirm new password" />
           </div>
           {pwStatus && (
             <div style={{

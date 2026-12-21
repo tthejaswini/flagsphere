@@ -5,6 +5,7 @@ import {
   CartesianGrid, Tooltip, Legend
 } from "recharts";
 import { api } from "../api";
+import { toast } from "../lib";
 
 /* ── Create Modal ── */
 function CreateEnvModal({ onClose, onCreated }) {
@@ -168,7 +169,7 @@ export default function EnvironmentsPage() {
   const handleDelete = async (id) => {
     if (!confirm("Delete this environment?")) return;
     try { await api.deleteEnvironment(id); load(); }
-    catch (e) { alert(e.message || "Failed to delete"); }
+    catch (e) { toast(e.message || "Failed to delete", "error"); }
   };
 
   const handleCompare = () => {
@@ -219,12 +220,13 @@ export default function EnvironmentsPage() {
             Environments ({environments.length})
           </div>
         </div>
+        <div style={{ overflowX:"auto" }}>
         <table className="data-table">
           <thead>
             <tr>
-              <th style={{ width:50 }}>ID</th>
+              <th className="hide-sm" style={{ width:50 }}>ID</th>
               <th>Name</th>
-              <th>Description</th>
+              <th className="hide-sm">Description</th>
               <th>Status</th>
               <th>Flags</th>
               <th style={{ width:90, textAlign:"center" }}>Actions</th>
@@ -233,13 +235,13 @@ export default function EnvironmentsPage() {
           <tbody>
             {environments.map(env => (
               <tr key={env.id}>
-                <td style={{ color:"var(--text-muted)", fontSize:13 }}>{env.id}</td>
+                <td className="hide-sm" style={{ color:"var(--text-muted)", fontSize:13 }}>{env.id}</td>
                 <td>
                   <span style={{ fontWeight:700, color:"var(--text)" }}>{env.name}</span>
                   {" "}
                   <span style={{ fontSize:12, color:"var(--text-dim)", fontFamily:"monospace" }}>({env.key})</span>
                 </td>
-                <td style={{ color:"var(--text-muted)", fontSize:13 }}>{env.description || "—"}</td>
+                <td className="hide-sm" style={{ color:"var(--text-muted)", fontSize:13 }}>{env.description || "—"}</td>
                 <td>
                   <span className="badge badge-green" style={{ gap:5 }}>
                     <span style={{ width:6, height:6, borderRadius:"50%", background:"var(--green)", display:"inline-block" }} />
@@ -263,6 +265,7 @@ export default function EnvironmentsPage() {
             ))}
           </tbody>
         </table>
+        </div>
       </div>
 
       {/* ── Stat Cards ── */}

@@ -550,3 +550,26 @@ html:not([data-theme="dark"]) .auth-primary:hover:not(:disabled) { background: v
 
 .badge { display: inline-block; padding: 3px 10px; border-radius: 99px; font-size: 12px; font-weight: 700; }
 .badge-warning { background: rgba(245,158,11,.15); color: #d97706; }
+
+/* ── Toasts ── */
+.toaster { position: fixed; z-index: 900; left: 50%; bottom: 20px; transform: translateX(-50%); display: flex; flex-direction: column; gap: 8px; width: min(420px, calc(100vw - 24px)); pointer-events: none; }
+.toast { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-radius: 12px; background: var(--bg-card); color: var(--text); border: 1px solid var(--border); box-shadow: 0 10px 30px rgba(0,0,0,.25); font-size: 14px; animation: toast-in .2s ease; }
+.toast.error { border-color: var(--red-border); }
+@keyframes toast-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+
+/* ── Flag detail ── */
+.detail-grid { display: grid; grid-template-columns: 1.4fr 1fr; gap: 18px; align-items: start; }
+@media (max-width: 960px) { .detail-grid { grid-template-columns: 1fr; } }
+.detail-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 14px; flex-wrap: wrap; }
+.detail-top h1 { font-size: 24px; font-weight: 800; letter-spacing: -.01em; margin: 6px 0; word-break: break-word; }
+.back-link { display: inline-flex; align-items: center; gap: 6px; font-size: 13.5px; font-weight: 600; color: var(--accent); text-decoration: none; }
+.kv { display: grid; gap: 12px; }
+.kv > div { display: flex; justify-content: space-between; gap: 14px; font-size: 14px; }
+.kv dt { color: var(--text-muted); flex-shrink: 0; }
+.kv dd { text-align: right; color: var(--text); word-break: break-word; }
+.env-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.env-table th { text-align: left; font-size: 11.5px; letter-spacing: .05em; text-transform: uppercase; color: var(--text-muted); padding: 0 0 8px; }
+.env-table td { padding: 9px 0; border-top: 1px solid var(--border-light); }
+.env-table tr.here td { font-weight: 700; }
+
+.detail-switch { display: inline-flex; align-items: center; gap: 10px; font-weight: 700; font-size: 14px; color: var(--text); }

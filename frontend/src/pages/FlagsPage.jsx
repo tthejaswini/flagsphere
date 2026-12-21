@@ -2,6 +2,7 @@ import React, { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import { RefreshCw, Plus, Trash2 } from "lucide-react";
 import { api } from "../api";
+import { toast } from "../lib";
 
 const TYPE_COLORS = {
   boolean: { bg: "rgba(59,130,246,0.15)", color: "var(--blue)" },
@@ -12,6 +13,7 @@ const TYPE_COLORS = {
 
 export default function FlagsPage({ activeEnv }) {
   const [flags,   setFlags]   = useState([]);
+  const [envs,    setEnvs]    = useState([]);
   const [loading, setLoading] = useState(true);
   const [tab,     setTab]     = useState("All");   // All | Enabled | Disabled
   const [search,  setSearch]  = useState("");
@@ -22,7 +24,7 @@ export default function FlagsPage({ activeEnv }) {
 
   const load = async () => {
     setLoading(true);
-    try { setFlags(await api.getFlags()); }
+    try { const [f, e] = await Promise.all([api.getFlags(), api.getEnvironments()]); setFlags(f); setEnvs(e); }
     catch (e) { console.error(e); }
     finally { setLoading(false); }
   };
@@ -43,7 +45,7 @@ export default function FlagsPage({ activeEnv }) {
     // flip instantly, then confirm with the server
     setFlags(fs => fs.map(f => f.key === key ? { ...f, is_enabled: !f.is_enabled } : f));
     try { await api.toggleFlag(key); }
-    catch (e) { console.error(e); await load(); }
+    catch (e) { toast("Couldn't switch the flag. Try again.", "error"); await load(); }
   };
 
   const handleDelete = async (key) => {
@@ -75,6 +77,12 @@ export default function FlagsPage({ activeEnv }) {
   const tdStyle = { padding: "14px 16px", fontSize: 13, borderBottom: "1px solid var(--border)" };
   const inp = { width: "100%", boxSizing: "border-box", padding: "9px 12px", fontSize: 13, background: "var(--bg-card2)", border: "1px solid var(--border)", borderRadius: "var(--radius-sm)", color: "var(--text)", fontFamily: "var(--font)", outline: "none" };
 
+  // "35% in Production" for each active percentage rollout, or a dash.
+  const rolloutLabel = (f) => {
+    const rs = (f.targeting_rules || []).filter(r => r.rule_type === "percentage_rollout" && r.is_active);
+    if (rs.length === 0) return <span className="muted">—</span>;
+    return rs.map(r => <div key={r.id} className="small"><strong>{r.rule_value?.percentage ?? 0}%</strong> <span className="muted">{envs.find(e => e.id === r.environment_id)?.name || ""}</span></div>);
+  };
   const counts = { All: flags.length, Enabled: enabled, Disabled: disabled };
 
   return (
@@ -108,7 +116,7 @@ export default function FlagsPage({ activeEnv }) {
           <div style={{ overflowX: "auto" }}>
             <table className="flag-table">
               <thead>
-                <tr><th>Flag</th><th>Type</th><th className="hide-sm">Owner</th><th>On / off</th><th aria-label="Actions" /></tr>
+                <tr><th>Flag</th><th>Type</th><th className="hide-sm">Rollout</th><th className="hide-sm">Owner</th><th>On / off</th><th aria-label="Actions" /></tr>
               </thead>
               <tbody>
                 {filtered.map(f => (
@@ -122,6 +130,7 @@ export default function FlagsPage({ activeEnv }) {
                     <td>
                       <span style={{ background: TYPE_COLORS[f.type]?.bg || "rgba(148,163,184,0.15)", color: TYPE_COLORS[f.type]?.color || "#94a3b8", padding: "3px 10px", borderRadius: 12, fontSize: 12, fontWeight: 600 }}>{f.type}</span>
                     </td>
+                    <td className="hide-sm">{rolloutLabel(f)}</td>
                     <td className="hide-sm" style={{ color: "var(--text-muted)" }}>{f.owner_team}</td>
                     <td>
                       <button className={`switch ${f.is_enabled ? "on" : ""}`} role="switch" aria-checked={f.is_enabled}

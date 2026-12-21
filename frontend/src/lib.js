@@ -57,3 +57,8 @@ export function saveSession(data, fallbackEmail = "") {
   localStorage.setItem("display_name", data.display_name);
   localStorage.setItem("email", data.email || fallbackEmail);
 }
+
+/** Show a small message at the bottom of the screen. kind: "info" | "error" | "success". */
+export function toast(message, kind = "info") {
+  window.dispatchEvent(new CustomEvent("flagsphere:toast", { detail: { message, kind, id: Date.now() + Math.random() } }));
+}

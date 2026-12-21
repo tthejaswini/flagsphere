@@ -6,18 +6,21 @@ import { api, getAuditLogs } from "../api";
    Action badge config
 ───────────────────────────────────────────── */
 const ACTION_META = {
-  CREATE_FLAG:    { label: "Created",  bg: "rgba(34,197,94,0.15)",  color: "var(--green)", border: "rgba(34,197,94,0.4)"  },
-  ENABLE_FLAG:    { label: "Created",  bg: "rgba(34,197,94,0.15)",  color: "var(--green)", border: "rgba(34,197,94,0.4)"  },
-  UPDATE_FLAG:    { label: "Updated",  bg: "rgba(245,158,11,0.15)", color: "#f59e0b", border: "rgba(245,158,11,0.4)" },
-  TOGGLE_FLAG:    { label: "Updated",  bg: "rgba(245,158,11,0.15)", color: "#f59e0b", border: "rgba(245,158,11,0.4)" },
-  ROLLOUT_CHANGE: { label: "Updated",  bg: "rgba(245,158,11,0.15)", color: "#f59e0b", border: "rgba(245,158,11,0.4)" },
-  UPDATE_RULE:    { label: "Updated",  bg: "rgba(245,158,11,0.15)", color: "#f59e0b", border: "rgba(245,158,11,0.4)" },
-  DISABLE_FLAG:   { label: "Updated",  bg: "rgba(245,158,11,0.15)", color: "#f59e0b", border: "rgba(245,158,11,0.4)" },
-  DELETE_FLAG:    { label: "Deleted",  bg: "rgba(239,68,68,0.15)",  color: "var(--red)", border: "rgba(239,68,68,0.4)"  },
+  CREATE_FLAG:    { label: "Created", bg: "rgba(34,197,94,0.15)", color: "var(--green)", border: "rgba(34,197,94,0.4)" },
+  UPDATE_FLAG:    { label: "Edited", bg: "rgba(245,158,11,0.15)", color: "#d97706", border: "rgba(245,158,11,0.4)" },
+  TOGGLE_FLAG:    { label: "Switched", bg: "rgba(59,130,246,0.15)", color: "var(--blue)", border: "rgba(59,130,246,0.4)" },
+  UPDATE_ROLLOUT: { label: "Rollout", bg: "rgba(139,92,246,0.15)", color: "var(--purple)", border: "rgba(139,92,246,0.4)" },
+  DELETE_RULE:    { label: "Rule removed", bg: "rgba(245,158,11,0.15)", color: "#d97706", border: "rgba(245,158,11,0.4)" },
+  DELETE_FLAG:    { label: "Deleted", bg: "rgba(239,68,68,0.15)", color: "var(--red)", border: "rgba(239,68,68,0.4)" },
 };
+const RULE_ADDED = { label: "Rule added", bg: "rgba(34,197,94,0.15)", color: "var(--green)", border: "rgba(34,197,94,0.4)" };
+const FALLBACK = { label: "Other", bg: "rgba(148,163,184,0.15)", color: "#64748b", border: "rgba(148,163,184,0.3)" };
+/** Look up how an action from the server is shown. */
+const metaFor = (action = "") => ACTION_META[action] || (action.startsWith("ADD_RULE") ? RULE_ADDED : { ...FALLBACK, label: action.toLowerCase().replace(/_/g, " ") });
+const ACTION_LABELS = ["Created", "Edited", "Switched", "Rollout", "Rule added", "Rule removed", "Deleted"];
 
 function ActionBadge({ action }) {
-  const m = ACTION_META[action] || { label: action, bg: "rgba(148,163,184,0.15)", color: "#94a3b8", border: "rgba(148,163,184,0.3)" };
+  const m = metaFor(action);
   return (
     <span style={{
       background: m.bg,
@@ -69,7 +72,7 @@ function DiffModal({ entry, onClose }) {
   const [copied, setCopied] = useState(false);
   const diffJson = buildDiffJson(entry);
   const jsonStr  = JSON.stringify(diffJson, null, 2);
-  const actionLabel = ACTION_META[entry.action]?.label || entry.action;
+  const actionLabel = metaFor(entry.action).label;
 
   const handleCopy = () => {
     navigator.clipboard.writeText(jsonStr).then(() => {
@@ -198,7 +201,7 @@ function DiffModal({ entry, onClose }) {
           <button
             onClick={onClose}
             style={{
-              background: "var(--blue)",
+              background: "var(--accent)",
               color: "#fff",
               border: "none",
               borderRadius: 7,
@@ -306,8 +309,7 @@ export default function AuditLogPage() {
   const filtered = logs.filter((l) => {
     if (search && !l.actor?.toLowerCase().includes(search.toLowerCase())) return false;
     if (actionFilter !== "All Actions") {
-      const meta = ACTION_META[l.action];
-      if (meta?.label !== actionFilter && l.action !== actionFilter) return false;
+      if (metaFor(l.action).label !== actionFilter) return false;
     }
     if (flagFilter !== "All Flags" && l.flag_key !== flagFilter) return false;
     return true;
@@ -338,7 +340,7 @@ export default function AuditLogPage() {
   };
 
   const tableHeaderStyle = {
-    background: "var(--blue)",
+    background: "var(--accent)",
     color: "#fff",
   };
 
@@ -375,7 +377,7 @@ export default function AuditLogPage() {
             display: "flex", alignItems: "center", justifyContent: "center",
             flexShrink: 0,
           }}>
-            <FileText size={22} color="var(--blue)" />
+            <FileText size={22} color="var(--accent)" />
           </div>
           <div>
             <h1 style={{ margin: 0, fontSize: 22, fontWeight: 700, color: "var(--text)", lineHeight: 1.2 }}>
@@ -464,9 +466,7 @@ export default function AuditLogPage() {
           }}
         >
           <option value="All Actions">All Actions</option>
-          <option value="Created">Created</option>
-          <option value="Updated">Updated</option>
-          <option value="Deleted">Deleted</option>
+          {ACTION_LABELS.map(l => <option key={l} value={l}>{l}</option>)}
         </select>
 
         {/* Flag dropdown */}
@@ -494,7 +494,7 @@ export default function AuditLogPage() {
         <button
           onClick={applyFilter}
           style={{
-            background: "var(--blue)",
+            background: "var(--accent)",
             color: "#fff",
             border: "none",
             borderRadius: "var(--radius)",
@@ -563,7 +563,7 @@ export default function AuditLogPage() {
                       fontFamily: "'Fira Code', 'Cascadia Code', 'Consolas', monospace",
                       fontSize: 12.5,
                       background: "rgba(59,130,246,0.1)",
-                      color: "var(--blue)",
+                      color: "var(--accent)",
                       padding: "2px 7px",
                       borderRadius: 4,
                     }}>
@@ -581,7 +581,7 @@ export default function AuditLogPage() {
                     <button
                       onClick={() => setSelectedDiff(entry)}
                       style={{
-                        background: "var(--blue)",
+                        background: "var(--accent)",
                         color: "#fff",
                         border: "none",
                         borderRadius: 6,
@@ -647,9 +647,9 @@ export default function AuditLogPage() {
                   onClick={() => setPage(p)}
                   style={{
                     width: 32, height: 32, borderRadius: 6,
-                    background: page === p ? "var(--blue)" : "var(--bg-card)",
+                    background: page === p ? "var(--accent)" : "var(--bg-card)",
                     color: page === p ? "#fff" : "var(--text-muted)",
-                    border: `1px solid ${page === p ? "var(--blue)" : "var(--border)"}`,
+                    border: `1px solid ${page === p ? "var(--accent)" : "var(--border)"}`,
                     cursor: "pointer",
                     fontWeight: page === p ? 700 : 400,
                     fontSize: 13,

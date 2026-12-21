@@ -1,20 +1,8 @@
 import React, { useState, useEffect } from "react";
-import { useParams, useNavigate } from "react-router-dom";
-import { Loader2, Plus, X, Save, Flag, Zap, ToggleRight, Users, Globe, FileText, CalendarPlus, Pencil, Target, Percent, ArrowLeft, Check } from "lucide-react";
-import { formatDateTime as fmt } from "../lib";
+import { useParams, Link } from "react-router-dom";
+import { Loader2, Plus, X, Save, Target, Percent, ArrowLeft, Check } from "lucide-react";
+import { formatDateTime as fmt, toast } from "../lib";
 import { api } from "../api";
-
-function InfoCard({ icon, label, value, valueStyle = {} }) {
-  return (
-    <div style={{ background: "var(--bg-card)", border: "1px solid var(--border)", borderRadius: 10, padding: "16px 18px" }}>
-      <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 8 }}>
-        <span style={{ display: "inline-flex", color: "var(--accent)" }}>{icon}</span>
-        <span style={{ fontSize: 11, fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase", letterSpacing: "0.05em" }}>{label}</span>
-      </div>
-      <div style={{ fontSize: 14, fontWeight: 600, color: "var(--text)", ...valueStyle }}>{value}</div>
-    </div>
-  );
-}
 
 /* ── Targeting Rules — only input row, no duplicate button ── */
 function TargetingRules({ flag, envObj, onRefresh }) {
@@ -48,7 +36,7 @@ function TargetingRules({ flag, envObj, onRefresh }) {
   };
 
   return (
-    <div style={{ background: "var(--bg-card)", border: "1px solid var(--border)", borderRadius: 12, padding: "24px", marginTop: 20 }}>
+    <div style={{ background: "var(--bg-card)", border: "1px solid var(--border)", borderRadius: 14, padding: "20px" }}>
       {/* Header — no duplicate button here */}
       <div style={{ marginBottom: 16 }}>
         <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 15, fontWeight: 700, color: "var(--text)", marginBottom: 4 }}>
@@ -126,7 +114,7 @@ function PercentageRollout({ flag, activeEnv, envObj, onRefresh }) {
       await api.updateRollout(flag.key, activeEnv, pct, true);
       setSaved(true); setTimeout(() => setSaved(false), 2000);
       onRefresh();
-    } catch { alert("Failed to save rollout"); }
+    } catch { toast("Couldn't save the rollout. Try again.", "error"); }
     finally { setSaving(false); }
   };
 
@@ -134,7 +122,7 @@ function PercentageRollout({ flag, activeEnv, envObj, onRefresh }) {
   const trackColor = pct === 100 ? "var(--green)" : pct >= 50 ? "#f59e0b" : "var(--accent)";
 
   return (
-    <div style={{ background: "var(--bg-card)", border: "1px solid var(--border)", borderRadius: 12, padding: "24px", marginTop: 16 }}>
+    <div style={{ background: "var(--bg-card)", border: "1px solid var(--border)", borderRadius: 14, padding: "20px" }}>
       <div style={{ fontSize: 15, fontWeight: 700, color: "var(--text)", marginBottom: 4, display: "flex", alignItems: "center", gap: 8 }}>
         <Percent size={17} color="var(--accent)" /> Percentage Rollout
       </div>
@@ -217,98 +205,97 @@ function PercentageRollout({ flag, activeEnv, envObj, onRefresh }) {
 }
 
 /* ── Main Page ── */
+/* ── The flag in every environment at a glance ── */
+function AcrossEnvironments({ flag, envs, activeEnv }) {
+  const row = (env) => {
+    const rules = (flag.targeting_rules || []).filter(r => r.environment_id === env.id && r.is_active);
+    const pct = rules.find(r => r.rule_type === "percentage_rollout")?.rule_value?.percentage;
+    const named = rules.find(r => r.rule_type === "user_whitelist")?.rule_value?.user_ids?.length || 0;
+    return { env, pct, named };
+  };
+  return (
+    <section className="card-box">
+      <header className="card-head"><div><h2>Across environments</h2><p>Where this flag is being released.</p></div></header>
+      <table className="env-table">
+        <thead><tr><th>Environment</th><th>Rollout</th><th>Named users</th></tr></thead>
+        <tbody>
+          {envs.map(e => { const r = row(e); return (
+            <tr key={e.id} className={e.key === activeEnv ? "here" : ""}>
+              <td>{e.name}{e.key === activeEnv && <span className="muted small"> (viewing)</span>}</td>
+              <td>{r.pct == null ? <span className="muted">None</span> : `${r.pct}%`}</td>
+              <td>{r.named || <span className="muted">None</span>}</td>
+            </tr>); })}
+        </tbody>
+      </table>
+      {!flag.is_enabled && <p className="muted small" style={{ marginTop: 10 }}>The flag is switched off, so none of these rules apply.</p>}
+    </section>
+  );
+}
+
+/* ── Main Page ── */
 export default function FlagDetailPage({ activeEnv }) {
-  const { key }  = useParams();
-  const navigate = useNavigate();
-  const [flag, setFlag]       = useState(null);
-  const [envs, setEnvs]       = useState([]);
-  const [loading, setLoading] = useState(true);
+  const { key } = useParams();
+  const [flag, setFlag] = useState(null);
+  const [envs, setEnvs] = useState([]);
+  const [error, setError] = useState("");
 
   const load = async () => {
-    setLoading(true);
     try {
       const [f, e] = await Promise.all([api.getFlag(key), api.getEnvironments()]);
-      setFlag(f); setEnvs(e);
-    } catch (e) { console.error(e); }
-    finally { setLoading(false); }
+      setFlag(f); setEnvs(e); setError("");
+    } catch (err) { setError(err.message || "Couldn't load this flag."); }
   };
-
   useEffect(() => { setFlag(null); load(); }, [key]);
 
   const handleToggle = async () => {
-    setFlag(f => ({ ...f, is_enabled: !f.is_enabled }));
-    try { await api.toggleFlag(key); }
-    catch { alert("Failed to toggle flag"); load(); }
+    setFlag(f => ({ ...f, is_enabled: !f.is_enabled }));          // show the change straight away
+    try { await api.toggleFlag(key); toast("Saved", "success"); }
+    catch { toast("Couldn't switch the flag. Try again.", "error"); load(); }
   };
 
-  if (!flag) return (
-    <div style={{ display: "flex", alignItems: "center", justifyContent: "center", height: 300, color: "var(--text-muted)" }}>
-      <Loader2 size={20} style={{ marginRight: 8 }} className="spin" /> Loading flag…
+  if (error && !flag) return (
+    <div className="center-note" style={{ flexDirection: "column", gap: 12 }}>
+      {error}<Link to="/flags" className="btn-accent" style={{ textDecoration: "none" }}>Back to all flags</Link>
     </div>
   );
+  if (!flag) return <div className="center-note"><Loader2 size={20} className="spin" /> Loading flag…</div>;
 
   const envObj = envs.find(e => e.key === activeEnv);
 
   return (
-    <div style={{ padding: "28px 32px", maxWidth: 1100, margin: "0 auto" }} className="page-narrow">
+    <div className="page">
+      <Link to="/flags" className="back-link"><ArrowLeft size={14} /> All flags</Link>
+      <div className="detail-top" style={{ marginBottom: 20 }}>
+        <div style={{ minWidth: 0 }}>
+          <h1>{flag.name || flag.key}</h1>
+          <span className="code">{flag.key}</span>
+          {flag.description && <p className="muted" style={{ marginTop: 10, maxWidth: 620, lineHeight: 1.55 }}>{flag.description}</p>}
+        </div>
+        <label className="detail-switch">
+          <span>{flag.is_enabled ? "On" : "Off"}</span>
+          <button className={`switch ${flag.is_enabled ? "on" : ""}`} role="switch" aria-checked={flag.is_enabled} aria-label="Switch this flag on or off" onClick={handleToggle}><span /></button>
+        </label>
+      </div>
 
-      {/* Header card */}
-      <div style={{ background: "var(--bg-card)", border: "1px solid var(--border)", borderRadius: 12, padding: "20px 22px", marginBottom: 20 }}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: 14 }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
-            <button onClick={() => navigate("/flags")} style={{ display: "flex", alignItems: "center", gap: 6, background: "var(--accent-dim)", color: "var(--accent)", border: "none", borderRadius: 8, padding: "7px 14px", fontSize: 13, fontWeight: 600, cursor: "pointer", fontFamily: "inherit" }}>
-              <ArrowLeft size={14} /> Back
-            </button>
-            <div>
-              <div style={{ fontSize: 22, fontWeight: 800, color: "var(--text)" }}>{flag.name || flag.key}</div>
-              <div className="code" style={{ marginTop: 6, display: "inline-block" }}>{flag.key}</div>
-            </div>
-          </div>
-          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-            <span style={{
-              background: flag.is_enabled ? "var(--green-bg)" : "var(--red-bg)",
-              color: flag.is_enabled ? "var(--green)" : "var(--red)",
-              border: `1px solid ${flag.is_enabled ? "var(--green-border)" : "var(--red-border)"}`,
-              borderRadius: 8, padding: "6px 14px", fontSize: 13, fontWeight: 700,
-            }}>
-              {flag.is_enabled ? "Enabled" : "Disabled"}
-            </span>
-            <button onClick={handleToggle} style={{ background: "var(--bg-card2)", border: "1px solid var(--border)", borderRadius: 8, padding: "6px 14px", fontSize: 13, fontWeight: 600, cursor: "pointer", color: "var(--text-muted)", fontFamily: "inherit" }}>
-              Toggle
-            </button>
-          </div>
+      <div className="detail-grid">
+        <div className="stack">
+          <PercentageRollout flag={flag} activeEnv={activeEnv} envObj={envObj} onRefresh={load} />
+          <TargetingRules flag={flag} envObj={envObj} onRefresh={load} />
+        </div>
+        <div className="stack detail-side">
+          <AcrossEnvironments flag={flag} envs={envs} activeEnv={activeEnv} />
+          <section className="card-box">
+            <header className="card-head"><div><h2>Details</h2></div></header>
+            <dl className="kv">
+              <div><dt>Type</dt><dd>{flag.type}</dd></div>
+              <div><dt>Default value</dt><dd className="code">{JSON.stringify(flag.default_value)}</dd></div>
+              <div><dt>Owner team</dt><dd>{flag.owner_team || "—"}</dd></div>
+              <div><dt>Created</dt><dd>{fmt(flag.created_at)}</dd></div>
+              <div><dt>Last updated</dt><dd>{fmt(flag.updated_at)}</dd></div>
+            </dl>
+          </section>
         </div>
       </div>
-
-      {/* Info cards row 1 */}
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 14, marginBottom: 14 }}>
-        <InfoCard icon={<Flag size={16} />} label="Flag Key"  value={flag.key} valueStyle={{ fontFamily: "monospace", color: "var(--accent)" }} />
-        <InfoCard icon={<Zap size={16} />} label="Type"      value={flag.type ? flag.type.charAt(0).toUpperCase() + flag.type.slice(1) : "Boolean"} />
-        <InfoCard icon={<ToggleRight size={16} />} label="Status"    value={
-          <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
-            <div style={{ width: 32, height: 18, borderRadius: 20, background: flag.is_enabled ? "var(--accent)" : "var(--bg-card2)", border: "1px solid var(--border)", position: "relative", cursor: "pointer" }} onClick={handleToggle}>
-              <div style={{ position: "absolute", top: 2, left: flag.is_enabled ? 15 : 2, width: 12, height: 12, background: "#fff", borderRadius: "50%", transition: "left 0.2s", boxShadow: "0 1px 3px rgba(0,0,0,0.3)" }} />
-            </div>
-            {flag.is_enabled ? "Enabled" : "Disabled"}
-          </span>
-        } />
-      </div>
-
-      {/* Info cards row 2 */}
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 14, marginBottom: 14 }}>
-        <InfoCard icon={<Users size={16} />} label="Owner Team"  value={flag.owner_team || "—"} />
-        <InfoCard icon={<Globe size={16} />} label="Environment" value={activeEnv.charAt(0).toUpperCase() + activeEnv.slice(1)} />
-        <InfoCard icon={<FileText size={16} />} label="Description" value={flag.description || "No description."} valueStyle={{ fontSize: 13, fontWeight: 400, color: "var(--text-muted)" }} />
-      </div>
-
-      {/* Info cards row 3 */}
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 14 }}>
-        <InfoCard icon={<CalendarPlus size={16} />} label="Created"      value={fmt(flag.created_at)} />
-        <InfoCard icon={<Pencil size={16} />} label="Last Updated" value={fmt(flag.updated_at)} />
-      </div>
-
-      <TargetingRules flag={flag} envObj={envObj} onRefresh={load} />
-      <PercentageRollout flag={flag} activeEnv={activeEnv} envObj={envObj} onRefresh={load} />
     </div>
   );
 }
