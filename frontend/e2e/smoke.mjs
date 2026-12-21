@@ -1,7 +1,7 @@
-// Browser smoke test. Needs the API on :8000 and the web app on :5173 (npm run dev).
+// Browser smoke test. Needs the API on :8000 and the web app on :3000 (npm run dev).
 // Run:  npm i -D playwright && npx playwright install chromium && node e2e/smoke.mjs
 import { chromium } from 'playwright'
-const B = process.env.WEB_URL || 'http://localhost:5173'
+const B = process.env.WEB_URL || 'http://localhost:3000'
 const b = await chromium.launch(); const c = await b.newContext({ viewport: { width: 1440, height: 900 } }); const p = await c.newPage()
 const errs = []; p.on('pageerror', e => errs.push(String(e))); p.on('response', r => { if (r.status() >= 400 && r.url().includes(':8000') && !r.url().includes('/auth/login')) errs.push(r.status() + ' ' + r.url()) })
 const ok = (m) => console.log('OK  ', m)
