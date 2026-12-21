@@ -87,7 +87,7 @@ export default function App() {
   return (
     <BrowserRouter basename={import.meta.env.BASE_URL.replace(/\/$/, '')}>
       <Routes>
-        <Route path="/"        element={token ? <Navigate to="/dashboard" replace /> : <LandingPage />} />
+        <Route path="/"        element={<LandingPage />} />
         <Route path="/login"   element={token ? <Navigate to="/dashboard" replace /> : <LoginPage onLogin={handleLogin} />} />
         <Route path="/register" element={token ? <Navigate to="/dashboard" replace /> : <RegisterPage onLogin={handleLogin} />} />
         <Route path="/*"       element={token ? <AuthenticatedShell onLogout={handleLogout} /> : <Navigate to="/login" replace />} />
