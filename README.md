@@ -1,5 +1,7 @@
 # FlagSphere
 
+**Live:** https://theja.win/projects/flagsphere/
+
 Feature flags and release governance. Turn features on or off without redeploying, roll them out to a share of users, target named users or groups, keep development, staging and production separate, and see who changed what.
 
 **Try it:** open the live site and press **Try the demo**. No sign-up needed.
