@@ -47,7 +47,17 @@ export function errorText(err, fallback = "Something went wrong. Please try agai
   const d = err?.response?.data?.detail ?? err?.message;
   if (!d) return fallback;
   if (typeof d === "string") return d;
-  if (Array.isArray(d)) return d.map(x => (x.msg || "").replace(/^Value error, /, "")).filter(Boolean).join(" ") || fallback;
+  if (Array.isArray(d)) {
+    const one = (x) => {
+      const field = String(x.loc?.[x.loc.length - 1] ?? "value");
+      if (x.type === "string_pattern_mismatch") return `The ${field} can only use lowercase letters, digits, "_", "-" and ".", and must start with a letter or digit.`;
+      if (x.type === "string_too_long") return `The ${field} is too long.`;
+      if (x.type === "string_too_short") return `The ${field} can't be empty.`;
+      if (x.type === "literal_error") return `That ${field} isn't allowed.`;
+      return (x.msg || "").replace(/^Value error, /, "");
+    };
+    return d.map(one).filter(Boolean).join(" ") || fallback;
+  }
   return fallback;
 }
 
