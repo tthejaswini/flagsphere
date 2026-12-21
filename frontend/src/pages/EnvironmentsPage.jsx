@@ -198,13 +198,13 @@ export default function EnvironmentsPage() {
   const tooltipStyle = { background:"var(--bg-card2)", border:"1px solid var(--border)", color:"var(--text)", borderRadius:8, fontSize:12 };
 
   return (
-    <div style={{ padding:"24px", maxWidth:1100 }}>
+    <div className="page">
 
       {/* ── Header ── */}
-      <div className="page-header">
+      <div className="page-head">
         <div>
-          <div className="page-title">Environments</div>
-          <div className="page-subtitle">Manage environments and flag overrides</div>
+          <h1>Environments</h1>
+          <p>Keep development, staging and production separate. Compare any flag across them.</p>
         </div>
         <button className="btn-accent" onClick={() => setShowCreate(true)}>
           <Plus size={15} /> New Environment
@@ -215,7 +215,7 @@ export default function EnvironmentsPage() {
       <div className="card" style={{ marginBottom:20, overflow:"hidden" }}>
         <div className="card-header">
           <div style={{ display:"flex", alignItems:"center", gap:8, fontSize:13.5, fontWeight:600, color:"var(--text)" }}>
-            <span style={{ fontSize:16 }}>☰</span>
+            
             Environments ({environments.length})
           </div>
         </div>
@@ -290,10 +290,10 @@ export default function EnvironmentsPage() {
               {/* Enabled / Disabled */}
               <div style={{ display:"flex", gap:16, marginBottom:10 }}>
                 <div style={{ display:"flex", alignItems:"center", gap:5, fontSize:12, color:"var(--green)" }}>
-                  <span style={{ fontSize:14 }}>✓</span> {enabled} enabled
+                  {enabled} enabled
                 </div>
                 <div style={{ display:"flex", alignItems:"center", gap:5, fontSize:12, color:"var(--text-muted)" }}>
-                  <span style={{ fontSize:14 }}>✗</span> {disabled} disabled
+                  {disabled} disabled
                 </div>
               </div>
 
@@ -313,7 +313,7 @@ export default function EnvironmentsPage() {
         <div className="card-header">
           <div>
             <div style={{ display:"flex", alignItems:"center", gap:8, fontSize:13.5, fontWeight:600, color:"var(--text)" }}>
-              <span>📊</span> Enabled vs Disabled by Environment
+              Enabled vs disabled by environment
             </div>
           </div>
         </div>
@@ -336,7 +336,7 @@ export default function EnvironmentsPage() {
       <div className="card">
         <div className="card-header">
           <div style={{ display:"flex", alignItems:"center", gap:8, fontSize:13.5, fontWeight:600, color:"var(--text)" }}>
-            <span>🔁</span> Compare a Flag Across Environments
+            Compare a flag across environments
           </div>
           <div style={{ fontSize:12, color:"var(--text-muted)" }}>Type a flag key to see its override status per environment</div>
         </div>
@@ -349,7 +349,7 @@ export default function EnvironmentsPage() {
                 onKeyDown={e => e.key === "Enter" && handleCompare()} />
             </div>
             <button className="btn-ghost" onClick={handleCompare}>
-              🔁 Compare
+              Compare
             </button>
           </div>
 

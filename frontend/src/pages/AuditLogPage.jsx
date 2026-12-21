@@ -193,7 +193,7 @@ function DiffModal({ entry, onClose }) {
             }}
           >
             <Copy size={14} />
-            {copied ? "Copied!" : "📋 Copy JSON"}
+            {copied ? "Copied!" : "Copy JSON"}
           </button>
           <button
             onClick={onClose}

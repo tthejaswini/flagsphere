@@ -42,10 +42,10 @@ export default function DashboardPage({ activeEnv }) {
   const load = async () => {
     setState(s => ({ ...s, loading: true }));
     try {
-      const [flags, health, logs, cleanup] = await Promise.all([
-        api.getFlags(), api.getHealth(), api.getAuditLogs(null, null).catch(() => []), api.getCleanupSuggestions().catch(() => []),
+      const [flags, health, logs, cleanup, envs] = await Promise.all([
+        api.getFlags(), api.getHealth(), api.getAuditLogs(null, null).catch(() => []), api.getCleanupSuggestions().catch(() => []), api.getEnvironments().catch(() => []),
       ]);
-      setState({ loading: false, flags, health, logs, cleanup });
+      setState({ loading: false, flags, health, logs, cleanup, envs });
     } catch (e) {
       setState({ loading: false, error: "Couldn't reach the server. It may be waking up (can take ~30 s on the free plan)." });
     }
@@ -62,11 +62,12 @@ export default function DashboardPage({ activeEnv }) {
     </div>
   );
 
-  const { flags, health, logs, cleanup } = state;
+  const { flags, health, logs, cleanup, envs } = state;
+  const envName = (id) => envs.find(e => e.id === id)?.name || "";
   const enabled  = flags.filter(f => f.is_enabled).length;
   const rollouts = flags.flatMap(f => (f.targeting_rules || [])
     .filter(r => r.rule_type === "percentage_rollout" && r.is_active)
-    .map(r => ({ flag: f, pct: r.rule_value?.percentage ?? 0 })));
+    .map(r => ({ flag: f, pct: r.rule_value?.percentage ?? 0, env: envName(r.environment_id) })));
   const stale = cleanup.filter(c => !c.is_reviewed);
   const services = [
     { label: "API",      ok: health?.status === "online",     text: health?.status === "online" ? "Online" : "Offline" },
@@ -114,7 +115,7 @@ export default function DashboardPage({ activeEnv }) {
               <ul className="rollouts">
                 {rollouts.slice(0, 4).map((r, i) => (
                   <li key={i}>
-                    <div className="row-between"><Link to={`/flags/${r.flag.key}`} className="code">{r.flag.key}</Link><strong>{r.pct}%</strong></div>
+                    <div className="row-between"><span><Link to={`/flags/${r.flag.key}`} className="code">{r.flag.key}</Link>{r.env && <span className="muted small"> · {r.env}</span>}</span><strong>{r.pct}%</strong></div>
                     <div className="bar"><span style={{ width: `${r.pct}%` }} /></div>
                   </li>
                 ))}

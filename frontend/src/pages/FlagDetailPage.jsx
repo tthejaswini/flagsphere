@@ -1,21 +1,14 @@
 import React, { useState, useEffect } from "react";
 import { useParams, useNavigate } from "react-router-dom";
-import { Loader2, Plus, X, Save } from "lucide-react";
+import { Loader2, Plus, X, Save, Flag, Zap, ToggleRight, Users, Globe, FileText, CalendarPlus, Pencil, Target, Percent, ArrowLeft, Check } from "lucide-react";
+import { formatDateTime as fmt } from "../lib";
 import { api } from "../api";
-
-function fmt(dateStr) {
-  if (!dateStr) return "—";
-  return new Date(dateStr).toLocaleString("en-IN", {
-    day: "2-digit", month: "numeric", year: "numeric",
-    hour: "2-digit", minute: "2-digit", hour12: true,
-  });
-}
 
 function InfoCard({ icon, label, value, valueStyle = {} }) {
   return (
     <div style={{ background: "var(--bg-card)", border: "1px solid var(--border)", borderRadius: 10, padding: "16px 18px" }}>
       <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 8 }}>
-        <span style={{ fontSize: 16 }}>{icon}</span>
+        <span style={{ display: "inline-flex", color: "var(--accent)" }}>{icon}</span>
         <span style={{ fontSize: 11, fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase", letterSpacing: "0.05em" }}>{label}</span>
       </div>
       <div style={{ fontSize: 14, fontWeight: 600, color: "var(--text)", ...valueStyle }}>{value}</div>
@@ -59,7 +52,7 @@ function TargetingRules({ flag, envObj, onRefresh }) {
       {/* Header — no duplicate button here */}
       <div style={{ marginBottom: 16 }}>
         <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 15, fontWeight: 700, color: "var(--text)", marginBottom: 4 }}>
-          <span>🎯</span> Targeting Rules
+          <Target size={17} color="var(--accent)" /> Targeting Rules
         </div>
         <div style={{ fontSize: 13, color: "var(--text-muted)" }}>
           Enable this feature only for selected users (whitelist).
@@ -143,7 +136,7 @@ function PercentageRollout({ flag, activeEnv, envObj, onRefresh }) {
   return (
     <div style={{ background: "var(--bg-card)", border: "1px solid var(--border)", borderRadius: 12, padding: "24px", marginTop: 16 }}>
       <div style={{ fontSize: 15, fontWeight: 700, color: "var(--text)", marginBottom: 4, display: "flex", alignItems: "center", gap: 8 }}>
-        <span>📈</span> Percentage Rollout
+        <Percent size={17} color="var(--accent)" /> Percentage Rollout
       </div>
       <div style={{ fontSize: 13, color: "var(--text-muted)", marginBottom: 20 }}>
         Gradually roll out this feature to a percentage of users.
@@ -217,7 +210,7 @@ function PercentageRollout({ flag, activeEnv, envObj, onRefresh }) {
         fontSize: 13, fontWeight: 600, cursor: "pointer", fontFamily: "inherit",
         display: "flex", alignItems: "center", gap: 6,
       }}>
-        {saving ? <><Loader2 size={13} className="spin" /> Saving…</> : saved ? "✓ Saved!" : <><Save size={13} /> Save Rollout</>}
+        {saving ? <><Loader2 size={13} className="spin" /> Saving…</> : saved ? <><Check size={14} /> Saved</> : <><Save size={13} /> Save Rollout</>}
       </button>
     </div>
   );
@@ -240,14 +233,15 @@ export default function FlagDetailPage({ activeEnv }) {
     finally { setLoading(false); }
   };
 
-  useEffect(() => { load(); }, [key]);
+  useEffect(() => { setFlag(null); load(); }, [key]);
 
   const handleToggle = async () => {
-    try { await api.toggleFlag(key); load(); }
-    catch { alert("Failed to toggle flag"); }
+    setFlag(f => ({ ...f, is_enabled: !f.is_enabled }));
+    try { await api.toggleFlag(key); }
+    catch { alert("Failed to toggle flag"); load(); }
   };
 
-  if (loading || !flag) return (
+  if (!flag) return (
     <div style={{ display: "flex", alignItems: "center", justifyContent: "center", height: 300, color: "var(--text-muted)" }}>
       <Loader2 size={20} style={{ marginRight: 8 }} className="spin" /> Loading flag…
     </div>
@@ -256,18 +250,18 @@ export default function FlagDetailPage({ activeEnv }) {
   const envObj = envs.find(e => e.key === activeEnv);
 
   return (
-    <div style={{ padding: "28px 32px", maxWidth: 1100 }}>
+    <div style={{ padding: "28px 32px", maxWidth: 1100, margin: "0 auto" }} className="page-narrow">
 
       {/* Header card */}
-      <div style={{ background: "var(--bg-card)", border: "1px solid var(--border)", borderRadius: 12, padding: "24px 28px", marginBottom: 20 }}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+      <div style={{ background: "var(--bg-card)", border: "1px solid var(--border)", borderRadius: 12, padding: "20px 22px", marginBottom: 20 }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: 14 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
             <button onClick={() => navigate("/flags")} style={{ display: "flex", alignItems: "center", gap: 6, background: "var(--accent-dim)", color: "var(--accent)", border: "none", borderRadius: 8, padding: "7px 14px", fontSize: 13, fontWeight: 600, cursor: "pointer", fontFamily: "inherit" }}>
-              ← Back
+              <ArrowLeft size={14} /> Back
             </button>
             <div>
               <div style={{ fontSize: 22, fontWeight: 800, color: "var(--text)" }}>{flag.name || flag.key}</div>
-              <div style={{ fontSize: 13, color: "var(--text-muted)", marginTop: 2 }}>Feature flag configuration, targeting rules, rollout strategy, and evaluation.</div>
+              <div className="code" style={{ marginTop: 6, display: "inline-block" }}>{flag.key}</div>
             </div>
           </div>
           <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
@@ -287,10 +281,10 @@ export default function FlagDetailPage({ activeEnv }) {
       </div>
 
       {/* Info cards row 1 */}
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 14, marginBottom: 14 }}>
-        <InfoCard icon="🚩" label="Flag Key"  value={flag.key} valueStyle={{ fontFamily: "monospace", color: "var(--accent)" }} />
-        <InfoCard icon="⚡" label="Type"      value={flag.type ? flag.type.charAt(0).toUpperCase() + flag.type.slice(1) : "Boolean"} />
-        <InfoCard icon="🔄" label="Status"    value={
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 14, marginBottom: 14 }}>
+        <InfoCard icon={<Flag size={16} />} label="Flag Key"  value={flag.key} valueStyle={{ fontFamily: "monospace", color: "var(--accent)" }} />
+        <InfoCard icon={<Zap size={16} />} label="Type"      value={flag.type ? flag.type.charAt(0).toUpperCase() + flag.type.slice(1) : "Boolean"} />
+        <InfoCard icon={<ToggleRight size={16} />} label="Status"    value={
           <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
             <div style={{ width: 32, height: 18, borderRadius: 20, background: flag.is_enabled ? "var(--accent)" : "var(--bg-card2)", border: "1px solid var(--border)", position: "relative", cursor: "pointer" }} onClick={handleToggle}>
               <div style={{ position: "absolute", top: 2, left: flag.is_enabled ? 15 : 2, width: 12, height: 12, background: "#fff", borderRadius: "50%", transition: "left 0.2s", boxShadow: "0 1px 3px rgba(0,0,0,0.3)" }} />
@@ -301,16 +295,16 @@ export default function FlagDetailPage({ activeEnv }) {
       </div>
 
       {/* Info cards row 2 */}
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 14, marginBottom: 14 }}>
-        <InfoCard icon="👥" label="Owner Team"  value={flag.owner_team || "—"} />
-        <InfoCard icon="🌐" label="Environment" value={activeEnv.charAt(0).toUpperCase() + activeEnv.slice(1)} />
-        <InfoCard icon="📝" label="Description" value={flag.description || "No description."} valueStyle={{ fontSize: 13, fontWeight: 400, color: "var(--text-muted)" }} />
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 14, marginBottom: 14 }}>
+        <InfoCard icon={<Users size={16} />} label="Owner Team"  value={flag.owner_team || "—"} />
+        <InfoCard icon={<Globe size={16} />} label="Environment" value={activeEnv.charAt(0).toUpperCase() + activeEnv.slice(1)} />
+        <InfoCard icon={<FileText size={16} />} label="Description" value={flag.description || "No description."} valueStyle={{ fontSize: 13, fontWeight: 400, color: "var(--text-muted)" }} />
       </div>
 
       {/* Info cards row 3 */}
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14 }}>
-        <InfoCard icon="📅" label="Created"      value={fmt(flag.created_at)} />
-        <InfoCard icon="✏️" label="Last Updated" value={fmt(flag.updated_at)} />
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 14 }}>
+        <InfoCard icon={<CalendarPlus size={16} />} label="Created"      value={fmt(flag.created_at)} />
+        <InfoCard icon={<Pencil size={16} />} label="Last Updated" value={fmt(flag.updated_at)} />
       </div>
 
       <TargetingRules flag={flag} envObj={envObj} onRefresh={load} />

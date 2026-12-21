@@ -1,175 +1,86 @@
 import React, { useState, useEffect } from "react";
-import { RefreshCw } from "lucide-react";
+import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from "recharts";
+import { RefreshCw, Activity } from "lucide-react";
+import { Link } from "react-router-dom";
 import { api } from "../api";
-import {
-  BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
-} from "recharts";
 
 export default function AnalyticsPage({ activeEnv }) {
-  const [flags,   setFlags]   = useState([]);
-  const [envs,    setEnvs]    = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [rows, setRows] = useState(null);     // [{flag, total, points}]
+  const [picked, setPicked] = useState("");
+  const [error, setError] = useState("");
 
   const load = async () => {
-    setLoading(true);
+    setRows(null); setError("");
     try {
-      const [fl, en] = await Promise.all([api.getFlags(), api.getEnvironments()]);
-      setFlags(fl);
-      setEnvs(en);
-    } catch (e) { console.error(e); }
-    finally { setLoading(false); }
+      await api.flushAnalytics().catch(() => {});
+      const flags = await api.getFlags();
+      const data = await Promise.all(flags.map(async f => {
+        const a = await api.getAnalytics(f.key, activeEnv).catch(() => ({ total_evaluations: 0, data_points: [] }));
+        return { flag: f, total: a.total_evaluations, points: a.data_points };
+      }));
+      data.sort((a, b) => b.total - a.total);
+      setRows(data);
+      setPicked(p => (data.find(d => d.flag.key === p) ? p : data[0]?.flag.key || ""));
+    } catch { setError("Couldn't load analytics. The server may be waking up."); }
   };
+  useEffect(() => { load(); }, [activeEnv]);
 
-  useEffect(() => { load(); }, []);
+  if (error) return <div className="center-note" style={{ flexDirection: "column", gap: 12 }}>{error}<button className="btn-accent" onClick={load}>Try again</button></div>;
+  if (!rows) return <div className="center-note"><RefreshCw size={18} className="spin" /> Loading analytics…</div>;
 
-  const total   = flags.length;
-
-  // Environment distribution data
-  const envData = envs.length > 0
-    ? envs.map(e => ({
-        name: e.name,
-        flags: Math.round(total * (e.key === "production" ? 0.5 : e.key === "staging" ? 0.3 : 1)),
-      }))
-    : [
-        { name: "Development", flags: 11 },
-        { name: "Staging",     flags: 4  },
-        { name: "Production",  flags: 3  },
-      ];
-
-  // Top Feature Flags list — real flags + padded mock
-  const mockTopFlags = [
-    { key: "payment_v31",    team: "Payments Team", env: "Development", enabled: false, pct: 100 },
-    { key: "new_dashboard",  team: "UI Team",       env: "Development", enabled: true,  pct: 100 },
-    { key: "new_login_page", team: "Auth Team",     env: "Development", enabled: false, pct: 100 },
-    { key: "enable_ai_chat", team: "AI Team",       env: "Development", enabled: false, pct: 100 },
-    { key: "beta_search",    team: "Search Team",   env: "Development", enabled: false, pct: 100 },
-  ];
-
-  const topFlags = flags.length > 0
-    ? flags.slice(0, 6).map(f => ({
-        key: f.key,
-        team: f.owner_team || "Unknown",
-        env: activeEnv.charAt(0).toUpperCase() + activeEnv.slice(1),
-        enabled: f.is_enabled,
-        pct: 100,
-      }))
-    : mockTopFlags;
-
-  // Custom tooltip
-  const CustomTooltip = ({ active, payload, label }) => {
-    if (active && payload && payload.length) {
-      return (
-        <div style={{
-          background: "var(--bg-card)", border: "1px solid var(--border)",
-          borderRadius: 8, padding: "10px 14px",
-          boxShadow: "0 4px 12px rgba(0,0,0,0.1)",
-        }}>
-          <div style={{ fontWeight: 700, color: "var(--text)", marginBottom: 4 }}>{label}</div>
-          <div style={{ fontSize: 13, color: "var(--accent)" }}>flags : {payload[0].value}</div>
-        </div>
-      );
-    }
-    return null;
-  };
-
-  if (loading) return (
-    <div style={{ display: "flex", alignItems: "center", justifyContent: "center", height: 300, color: "var(--text-muted)" }}>
-      <RefreshCw size={20} style={{ marginRight: 8 }} /> Loading analytics…
-    </div>
-  );
+  const total = rows.reduce((n, r) => n + r.total, 0);
+  const max = Math.max(1, ...rows.map(r => r.total));
+  const sel = rows.find(r => r.flag.key === picked);
+  const chart = (sel?.points || []).map(p => ({ hour: p.time_bucket.slice(5).replace("-", "/").replace(/-(\d+)$/, " $1:00"), count: p.eval_count }));
 
   return (
-    <div style={{ padding: "28px 32px", maxWidth: 1200 }}>
-
-      <div style={{ display: "grid", gridTemplateColumns: "3fr 2fr", gap: 20 }}>
-
-        {/* Environment Distribution */}
-        <div style={{
-          background: "var(--bg-card)", border: "1px solid var(--border)",
-          borderRadius: 12, padding: "28px 28px",
-        }}>
-          <div style={{ fontSize: 26, fontWeight: 800, color: "var(--text)", marginBottom: 4 }}>
-            Environment Distribution
-          </div>
-          <div style={{ fontSize: 13, color: "var(--text-muted)", marginBottom: 24 }}>Feature Flag Usage</div>
-
-          <ResponsiveContainer width="100%" height={280}>
-            <BarChart data={envData} margin={{ top: 0, right: 20, left: -10, bottom: 0 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke="var(--bg-input)" vertical={false} />
-              <XAxis
-                dataKey="name"
-                tick={{ fill: "var(--text-muted)", fontSize: 13 }}
-                axisLine={false} tickLine={false}
-              />
-              <YAxis
-                tick={{ fill: "var(--text-muted)", fontSize: 12 }}
-                axisLine={false} tickLine={false}
-              />
-              <Tooltip content={<CustomTooltip />} cursor={{ fill: "rgba(79,70,229,0.05)" }} />
-              <Bar dataKey="flags" fill="var(--accent)" radius={[4, 4, 0, 0]} maxBarSize={80} />
-            </BarChart>
-          </ResponsiveContainer>
+    <div className="page">
+      <div className="page-head">
+        <div>
+          <h1>Analytics</h1>
+          <p>How often each flag is asked for in <strong>{activeEnv}</strong>. Counts come from real <span className="code">/evaluate</span> calls.</p>
         </div>
-
-        {/* Top Feature Flags */}
-        <div style={{
-          background: "var(--bg-card)", border: "1px solid var(--border)",
-          borderRadius: 12, padding: "28px 24px",
-          overflowY: "auto",
-        }}>
-          <div style={{ fontSize: 26, fontWeight: 800, color: "var(--text)", marginBottom: 4 }}>
-            Top Feature Flags
-          </div>
-          <div style={{ fontSize: 13, color: "var(--text-muted)", marginBottom: 20 }}>Most important feature flags</div>
-
-          <div style={{ display: "flex", flexDirection: "column", gap: 0 }}>
-            {topFlags.map((flag, i) => (
-              <div key={i} style={{
-                padding: "14px 0",
-                borderBottom: i < topFlags.length - 1 ? "1px solid #f3f4f6" : "none",
-              }}>
-                {/* Flag key + badge */}
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 4 }}>
-                  <span style={{ fontSize: 14, fontWeight: 700, color: "var(--text)" }}>{flag.key}</span>
-                  <span style={{
-                    fontSize: 11, fontWeight: 700,
-                    padding: "3px 8px", borderRadius: 6,
-                    background: flag.enabled ? "var(--green-bg)" : "var(--red-bg)",
-                    color: flag.enabled ? "var(--green)" : "var(--red)",
-                  }}>
-                    {flag.enabled ? "Enabled" : "Disabled"}
-                  </span>
-                </div>
-
-                {/* Team + env */}
-                <div style={{ fontSize: 12, color: "var(--text-muted)", marginBottom: 6 }}>
-                  {flag.team}
-                </div>
-                <div style={{ fontSize: 12, color: "var(--text-muted)", marginBottom: 8 }}>
-                  {flag.env}
-                </div>
-
-                {/* Progress bar */}
-                <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                  <div style={{
-                    flex: 1, height: 5, background: "var(--bg-input)",
-                    borderRadius: 3, overflow: "hidden",
-                  }}>
-                    <div style={{
-                      height: "100%", width: `${flag.pct}%`,
-                      background: "var(--accent)", borderRadius: 3,
-                    }} />
-                  </div>
-                  <span style={{ fontSize: 12, fontWeight: 700, color: "var(--accent)", minWidth: 32 }}>
-                    {flag.pct}%
-                  </span>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-
+        <button className="btn-ghost" onClick={load}><RefreshCw size={14} /> Refresh</button>
       </div>
+
+      {total === 0 ? (
+        <section className="card-box"><p className="empty" style={{ textAlign: "center", padding: "26px 8px" }}>
+          <Activity size={22} style={{ display: "block", margin: "0 auto 8px" }} />
+          No evaluations in {activeEnv} yet. Run a check in the <Link to="/sandbox" className="link-arrow">Sandbox</Link> or call the API from your app, then refresh.
+        </p></section>
+      ) : (
+        <div className="dash-grid">
+          <section className="card-box">
+            <header className="card-head"><div><h2>Evaluations per flag</h2><p>{total.toLocaleString()} in total. Click a flag to see it by hour.</p></div></header>
+            <ul className="rollouts">
+              {rows.map(r => (
+                <li key={r.flag.key}>
+                  <button className={`an-row ${picked === r.flag.key ? "on" : ""}`} onClick={() => setPicked(r.flag.key)}>
+                    <div className="row-between"><span className="code">{r.flag.key}</span><strong>{r.total.toLocaleString()}</strong></div>
+                    <div className="bar"><span style={{ width: `${(r.total / max) * 100}%` }} /></div>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
+          <section className="card-box">
+            <header className="card-head"><div><h2>{sel?.flag.name}</h2><p>Evaluations by hour</p></div></header>
+            {chart.length === 0 ? <p className="empty">No data for this flag yet.</p> : (
+              <div style={{ height: 240 }}>
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={chart} margin={{ left: -18, right: 4, top: 6 }}>
+                    <CartesianGrid stroke="var(--border)" vertical={false} />
+                    <XAxis dataKey="hour" tick={{ fill: "var(--text-muted)", fontSize: 11 }} tickLine={false} axisLine={false} />
+                    <YAxis allowDecimals={false} tick={{ fill: "var(--text-muted)", fontSize: 11 }} tickLine={false} axisLine={false} />
+                    <Tooltip contentStyle={{ background: "var(--bg-card)", border: "1px solid var(--border)", borderRadius: 8, color: "var(--text)" }} cursor={{ fill: "var(--accent-dim)" }} />
+                    <Bar dataKey="count" name="Evaluations" fill="var(--accent)" radius={[5, 5, 0, 0]} />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            )}
+          </section>
+        </div>
+      )}
     </div>
   );
 }

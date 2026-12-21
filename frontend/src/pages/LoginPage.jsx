@@ -1,5 +1,5 @@
-import React, { useState } from "react";
-import { useNavigate, Link } from "react-router-dom";
+import React, { useState, useEffect } from "react";
+import { useNavigate, useSearchParams, Link } from "react-router-dom";
 import { Eye, EyeOff, Play } from "lucide-react";
 import { login } from "../api";
 import { errorText, saveSession } from "../lib";
@@ -7,6 +7,7 @@ import AuthShell from "../components/AuthShell";
 
 export default function LoginPage({ onLogin }) {
   const navigate = useNavigate();
+  const [params] = useSearchParams();
   const [who, setWho]   = useState("");
   const [pw, setPw]     = useState("");
   const [show, setShow] = useState(false);
@@ -24,6 +25,9 @@ export default function LoginPage({ onLogin }) {
       setError(err.response?.status === 401 ? "That username or password isn't right." : errorText(err, "Can't reach the server. It may be waking up, so try again in a few seconds."));
     } finally { setBusy(false); }
   };
+
+  // /login?demo=1 (from the landing page) signs straight into the demo account.
+  useEffect(() => { if (params.get("demo")) signIn("demo", "demo1234"); }, []);
 
   return (
     <AuthShell title="Welcome back" subtitle="Log in to your workspace."

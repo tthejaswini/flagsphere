@@ -1,145 +1,107 @@
 import React, { useState, useEffect } from "react";
-import { PlayCircle, Cpu, CheckCircle2, Clock, Zap } from "lucide-react";
+import { Play, Users, RefreshCw } from "lucide-react";
 import { api } from "../api";
+
+const REASONS = {
+  FLAG_DISABLED: "The flag is switched off, so everyone gets its default value.",
+  USER_WHITELIST_MATCH: "This user is on the flag's named-user list.",
+  GROUP_TARGETING_MATCH: "One of this user's groups is targeted by a rule.",
+  PERCENTAGE_ROLLOUT_MATCH: "This user falls inside the rollout percentage.",
+  ENVIRONMENT_OVERRIDE: "An environment override sets the value here.",
+  DEFAULT_FALLBACK: "No rule matched this user, so they get the default value.",
+  FLAG_NOT_FOUND: "That flag doesn't exist.",
+  ENVIRONMENT_NOT_FOUND_DEFAULT_FALLBACK: "This environment isn't registered, so the default value is used.",
+};
+
+const show = (v) => (typeof v === "object" ? JSON.stringify(v) : String(v));
 
 export default function SandboxPage({ activeEnv }) {
   const [flags, setFlags] = useState([]);
-  const [selectedFlag, setSelectedFlag] = useState("");
-  const [userId, setUserId] = useState("user_alpha_101");
-  const [groups, setGroups] = useState("beta_testers, internal_team");
+  const [flagKey, setFlagKey] = useState("");
+  const [userId, setUserId] = useState("user_101");
+  const [groups, setGroups] = useState("beta_testers");
   const [result, setResult] = useState(null);
-  const [loading, setLoading] = useState(false);
+  const [spread, setSpread] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
 
   useEffect(() => {
-    async function loadFlags() {
-      const list = await api.getFlags(activeEnv);
-      setFlags(list);
-      if (list.length > 0) setSelectedFlag(list[0].key);
-    }
-    loadFlags();
-  }, [activeEnv]);
+    api.getFlags().then(list => { setFlags(list); setFlagKey(k => k || list[0]?.key || ""); }).catch(() => setError("Couldn't load flags."));
+  }, []);
+  useEffect(() => { setResult(null); setSpread(null); }, [flagKey, activeEnv]);
 
-  const handleEvaluate = async () => {
-    if (!selectedFlag) return;
-    setLoading(true);
-    const parsedGroups = groups.split(",").map(g => g.trim()).filter(Boolean);
+  const groupList = () => groups.split(",").map(g => g.trim()).filter(Boolean);
+
+  const run = async () => {
+    if (!flagKey) return;
+    setBusy(true); setError(""); setSpread(null);
+    try { setResult(await api.evaluate(flagKey, activeEnv, userId.trim() || null, groupList())); }
+    catch { setError("The evaluation failed. Is the server awake?"); }
+    finally { setBusy(false); }
+  };
+
+  // Evaluate 50 made-up users to see what share a rollout really reaches.
+  const sample = async () => {
+    if (!flagKey) return;
+    setBusy(true); setError(""); setResult(null);
     try {
-      const res = await api.evaluate(selectedFlag, activeEnv, userId, parsedGroups);
-      setResult(res);
-    } catch (e) {
-      alert("Evaluation failed");
-    } finally {
-      setLoading(false);
-    }
+      const ids = Array.from({ length: 50 }, (_, i) => `sample_user_${i + 1}`);
+      const out = await Promise.all(ids.map(id => api.evaluate(flagKey, activeEnv, id, [])));
+      const on = out.filter(o => o.value === true).length;
+      setSpread({ on, total: out.length, values: [...new Set(out.map(o => show(o.value)))] });
+    } catch { setError("The sample run failed."); }
+    finally { setBusy(false); }
   };
 
   return (
-    <div style={{ padding: "28px" }}>
-      <div style={{ marginBottom: "24px" }}>
-        <h2 style={{ fontSize: "1.6rem", fontWeight: 800 }}>Live Evaluation Sandbox & Resolution Tracer</h2>
-        <p style={{ color: "var(--text-muted)", fontSize: "0.9rem" }}>
-          Simulate rule evaluation resolution paths, measure execution latency, and verify user targeting in real-time
-        </p>
+    <div className="page">
+      <div className="page-head">
+        <div>
+          <h1>Sandbox</h1>
+          <p>Check what a user would get for a flag in <strong>{activeEnv}</strong>, and why. Nothing is changed.</p>
+        </div>
       </div>
 
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "24px" }}>
-        {/* Input Panel */}
-        <div className="glass-panel" style={{ padding: "24px" }}>
-          <h3 style={{ fontSize: "1.1rem", fontWeight: 700, marginBottom: "18px", display: "flex", alignItems: "center", gap: "8px" }}>
-            <Cpu color="var(--color-cyan)" size={20} /> Evaluation Input Context
-          </h3>
-
-          <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
-            <div>
-              <label style={{ fontSize: "0.82rem", fontWeight: 700, color: "var(--text-muted)" }}>Target Feature Flag</label>
-              <select 
-                value={selectedFlag}
-                onChange={(e) => setSelectedFlag(e.target.value)}
-                style={{ width: "100%", background: "#1e293b", border: "1px solid var(--border-glass)", color: "#fff", padding: "10px", borderRadius: "8px", marginTop: "4px" }}
-              >
-                {flags.map(f => <option key={f.key} value={f.key}>{f.key} ({f.name})</option>)}
-              </select>
-            </div>
-
-            <div>
-              <label style={{ fontSize: "0.82rem", fontWeight: 700, color: "var(--text-muted)" }}>Simulated User ID</label>
-              <input 
-                type="text" 
-                value={userId}
-                onChange={(e) => setUserId(e.target.value)}
-                placeholder="e.g. user_101"
-                style={{ width: "100%", background: "#1e293b", border: "1px solid var(--border-glass)", color: "#fff", padding: "10px", borderRadius: "8px", marginTop: "4px" }}
-              />
-            </div>
-
-            <div>
-              <label style={{ fontSize: "0.82rem", fontWeight: 700, color: "var(--text-muted)" }}>Simulated User Groups (Comma Separated)</label>
-              <input 
-                type="text" 
-                value={groups}
-                onChange={(e) => setGroups(e.target.value)}
-                placeholder="e.g. beta_testers, internal_team"
-                style={{ width: "100%", background: "#1e293b", border: "1px solid var(--border-glass)", color: "#fff", padding: "10px", borderRadius: "8px", marginTop: "4px" }}
-              />
-            </div>
-
-            <div>
-              <label style={{ fontSize: "0.82rem", fontWeight: 700, color: "var(--text-muted)" }}>Active Environment</label>
-              <input 
-                type="text" 
-                disabled 
-                value={activeEnv}
-                style={{ width: "100%", background: "rgba(0,0,0,0.3)", border: "1px solid var(--border-glass)", color: "var(--color-cyan)", padding: "10px", borderRadius: "8px", marginTop: "4px", fontWeight: 700 }}
-              />
-            </div>
-
-            <button className="btn-primary" onClick={handleEvaluate} disabled={loading} style={{ marginTop: "8px" }}>
-              <PlayCircle size={18} />
-              <span>{loading ? "Executing Evaluation Engine..." : "Execute Evaluation Engine"}</span>
-            </button>
+      <div className="sb-grid">
+        <section className="card-box">
+          <header className="card-head"><div><h2>Who is asking?</h2></div></header>
+          <div className="field"><label htmlFor="sb-flag">Flag</label>
+            <select id="sb-flag" value={flagKey} onChange={e => setFlagKey(e.target.value)}>
+              {flags.map(f => <option key={f.key} value={f.key}>{f.name} ({f.key})</option>)}
+            </select></div>
+          <div className="field"><label htmlFor="sb-user">User ID</label>
+            <input id="sb-user" value={userId} onChange={e => setUserId(e.target.value)} placeholder="user_101" /></div>
+          <div className="field"><label htmlFor="sb-groups">Groups <span className="muted">(comma separated)</span></label>
+            <input id="sb-groups" value={groups} onChange={e => setGroups(e.target.value)} placeholder="beta_testers" /></div>
+          <div className="sb-actions">
+            <button className="btn-accent" onClick={run} disabled={busy || !flagKey}>{busy ? <RefreshCw size={15} className="spin" /> : <Play size={15} />} Check this user</button>
+            <button className="btn-ghost" onClick={sample} disabled={busy || !flagKey} title="Evaluate 50 made-up users"><Users size={15} /> Try 50 users</button>
           </div>
-        </div>
+          {error && <p className="auth-error" style={{ marginTop: 12 }}>{error}</p>}
+        </section>
 
-        {/* Trace Output Panel */}
-        <div className="glass-panel" style={{ padding: "24px", display: "flex", flexDirection: "column", justifyContent: "space-between" }}>
-          <div>
-            <h3 style={{ fontSize: "1.1rem", fontWeight: 700, marginBottom: "18px", display: "flex", alignItems: "center", gap: "8px" }}>
-              <Zap color="var(--color-cyan)" size={20} /> Resolution Trace Output
-            </h3>
-
-            {result ? (
-              <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
-                <div style={{ background: "rgba(0, 242, 254, 0.08)", border: "1px solid rgba(0, 242, 254, 0.25)", padding: "16px", borderRadius: "12px" }}>
-                  <div style={{ fontSize: "0.78rem", color: "var(--text-muted)", marginBottom: "4px" }}>EVALUATED FLAG VALUE</div>
-                  <div style={{ fontSize: "1.6rem", fontWeight: 800, color: result.value ? "var(--color-emerald)" : "var(--color-rose)" }}>
-                    {JSON.stringify(result.value)}
-                  </div>
-                </div>
-
-                <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
-                  <div style={{ display: "flex", justifyContent: "space-between", borderBottom: "1px solid var(--border-glass)", paddingBottom: "8px" }}>
-                    <span style={{ color: "var(--text-muted)", fontSize: "0.85rem" }}>Decision Reason:</span>
-                    <span className="badge badge-cyan">{result.reason}</span>
-                  </div>
-                  <div style={{ display: "flex", justifyContent: "space-between", borderBottom: "1px solid var(--border-glass)", paddingBottom: "8px" }}>
-                    <span style={{ color: "var(--text-muted)", fontSize: "0.85rem" }}>Execution Latency:</span>
-                    <span style={{ fontWeight: 700, color: "#fff" }}>{result.eval_time_ms} ms</span>
-                  </div>
-                  <div style={{ display: "flex", justifyContent: "space-between", borderBottom: "1px solid var(--border-glass)", paddingBottom: "8px" }}>
-                    <span style={{ color: "var(--text-muted)", fontSize: "0.85rem" }}>Redis Cache Hit:</span>
-                    <span style={{ fontWeight: 700, color: result.cached ? "var(--color-cyan)" : "var(--text-muted)" }}>
-                      {result.cached ? "True (Sub-ms Cache)" : "False (Engine Computation)"}
-                    </span>
-                  </div>
-                </div>
-              </div>
-            ) : (
-              <div style={{ padding: "40px", textAlign: "center", color: "var(--text-muted)" }}>
-                Click 'Execute Evaluation Engine' to trace resolution logic.
-              </div>
-            )}
-          </div>
-        </div>
+        <section className="card-box">
+          <header className="card-head"><div><h2>Result</h2></div></header>
+          {!result && !spread && <p className="empty">Pick a flag and press <strong>Check this user</strong>. Or press <strong>Try 50 users</strong> to see how many a rollout reaches.</p>}
+          {result && (
+            <div>
+              <div className="sb-value"><span>Value served</span><strong className={result.value === true ? "yes" : result.value === false ? "no" : ""}>{show(result.value)}</strong></div>
+              <p className="sb-why">{REASONS[result.reason] || result.reason}</p>
+              <dl className="sb-meta">
+                <div><dt>Reason code</dt><dd className="code">{result.reason}</dd></div>
+                <div><dt>Flag switched on</dt><dd>{result.is_enabled ? "Yes" : "No"}</dd></div>
+                <div><dt>Answered in</dt><dd>{result.eval_time_ms} ms{result.cached ? " (cached)" : ""}</dd></div>
+              </dl>
+            </div>
+          )}
+          {spread && (
+            <div>
+              <div className="sb-value"><span>Users who get “true”</span><strong>{spread.on} of {spread.total}</strong></div>
+              <div className="bar" style={{ margin: "10px 0 8px" }}><span style={{ width: `${(spread.on / spread.total) * 100}%` }} /></div>
+              <p className="sb-why">That is about {Math.round((spread.on / spread.total) * 100)}% of the sample. It should be close to the rollout percentage you set.{spread.values.some(v => v !== "true" && v !== "false") && ` Values served: ${spread.values.join(", ")}.`}</p>
+            </div>
+          )}
+        </section>
       </div>
     </div>
   );

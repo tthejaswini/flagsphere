@@ -7,8 +7,7 @@ export default function SettingsPage({ onLogout }) {
   const { theme, setTheme } = useTheme();
   const [profile, setProfile] = useState({
     name:  localStorage.getItem("display_name") || "Admin",
-    email: localStorage.getItem("email")        || "admin@FlagSphere.ai",
-    role:  "Administrator",
+    email: localStorage.getItem("email")        || "",
   });
 
   const [defEnv,  setDefEnv]  = useState(localStorage.getItem("def_env") || "");
@@ -34,7 +33,7 @@ export default function SettingsPage({ onLogout }) {
 
   const saveAppearance = () => {
     localStorage.setItem("def_env", defEnv);
-    setSaveMsg("Appearance saved.");
+    setSaveMsg("Saved. This environment opens by default next time.");
     setTimeout(() => setSaveMsg(""), 2500);
   };
 
@@ -88,29 +87,24 @@ export default function SettingsPage({ onLogout }) {
 
       {saveMsg && (
         <div style={{ background: "var(--green-bg)", border: "1px solid var(--green-border)", color: "var(--green)", borderRadius: 8, padding: "10px 16px", fontSize: 13, marginBottom: 16 }}>
-          ✓ {saveMsg}
+          {saveMsg}
         </div>
       )}
 
       {/* Profile */}
       <div style={card}>
         <div style={sTitle}>Profile</div>
-        <div style={sSub}>View your account information.</div>
+        <div style={sSub}>Your account details. These come from your sign-up and appear in the audit log.</div>
         <div style={grid2}>
           <div>
             <label style={lbl}>Name</label>
-            <input style={inp} value={profile.name} onChange={e => setProfile(p => ({ ...p, name: e.target.value }))} />
+            <input style={{ ...inp, opacity: 0.8 }} value={profile.name} readOnly />
           </div>
           <div>
             <label style={lbl}>Email</label>
-            <input style={inp} type="email" value={profile.email} onChange={e => setProfile(p => ({ ...p, email: e.target.value }))} />
+            <input style={{ ...inp, opacity: 0.8 }} type="email" value={profile.email} readOnly />
           </div>
         </div>
-        <div style={{ marginBottom: 20 }}>
-          <label style={lbl}>Role</label>
-          <input style={{ ...inp, maxWidth: "calc(50% - 8px)", opacity: 0.7, cursor: "not-allowed" }} value={profile.role} readOnly />
-        </div>
-        <button style={btn} onClick={saveProfile}>Save Profile</button>
       </div>
 
       {/* Appearance */}
@@ -140,27 +134,6 @@ export default function SettingsPage({ onLogout }) {
           </div>
         </div>
         <button style={btn} onClick={saveAppearance}>Save Appearance</button>
-      </div>
-
-      {/* Notifications */}
-      <div style={card}>
-        <div style={sTitle}>Notifications</div>
-        <div style={sSub}>Manage how you receive notifications.</div>
-        <div style={{ background: "var(--bg-card2)", border: "1px solid var(--border)", borderRadius: 10, overflow: "hidden" }}>
-          {[
-            { label: "New feature rollout started.",       color: "var(--accent)"  },
-            { label: "Feature flag updated successfully.", color: "var(--green)"   },
-            { label: "Analytics report generated.",        color: "#f59e0b"        },
-          ].map((n, i, arr) => (
-            <div key={i} style={{
-              display: "flex", alignItems: "center", gap: 12, padding: "14px 18px",
-              borderBottom: i < arr.length - 1 ? "1px solid var(--border)" : "none",
-            }}>
-              <span style={{ width: 8, height: 8, borderRadius: "50%", background: n.color, flexShrink: 0 }} />
-              <span style={{ fontSize: 13, color: "var(--text)" }}>{n.label}</span>
-            </div>
-          ))}
-        </div>
       </div>
 
       {/* Security */}

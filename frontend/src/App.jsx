@@ -17,11 +17,10 @@ import SandboxPage      from "./pages/SandboxPage";
 import AnalyticsPage    from "./pages/AnalyticsPage";
 import CleanupPage      from "./pages/CleanupPage";
 import SettingsPage     from "./pages/SettingsPage";
-import TeamPage         from "./pages/TeamPage";
 
 // Shell shown when authenticated
 function AuthenticatedShell({ onLogout }) {
-  const [activeEnv, setActiveEnv] = useState("development");
+  const [activeEnv, setActiveEnv] = useState(() => localStorage.getItem("def_env") || "development");
   const [menuOpen, setMenuOpen] = useState(false);
 
   return (
@@ -40,7 +39,6 @@ function AuthenticatedShell({ onLogout }) {
             <Route path="/analytics"    element={<AnalyticsPage activeEnv={activeEnv} />} />
             <Route path="/cleanup"      element={<CleanupPage />} />
             <Route path="/settings"     element={<SettingsPage onLogout={onLogout} />} />
-            <Route path="/team"         element={<TeamPage />} />
             <Route path="*"             element={<Navigate to="/dashboard" replace />} />
           </Routes>
         </main>

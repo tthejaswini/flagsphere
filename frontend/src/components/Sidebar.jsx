@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { NavLink } from "react-router-dom";
-import { LayoutDashboard, BarChart2, Flag, Layers, ClipboardList, Settings, Users, FlaskConical, Archive, X } from "lucide-react";
+import { LayoutDashboard, BarChart2, Flag, Layers, ClipboardList, Settings, FlaskConical, Archive, X } from "lucide-react";
 import { api } from "../api";
 
 const NAV = [
@@ -11,7 +11,6 @@ const NAV = [
   { path: "/environments", label: "Environments",  icon: Layers },
   { path: "/cleanup",      label: "Cleanup",       icon: Archive },
   { path: "/audit",        label: "Audit Log",     icon: ClipboardList },
-  { path: "/team",         label: "Team",          icon: Users },
   { path: "/settings",     label: "Settings",      icon: Settings },
 ];
 
