@@ -46,6 +46,11 @@ async function fetchJSON(endpoint, options = {}) {
       ...options
     });
     
+    if (res.status === 401 && token) {
+      // The login expired (or the server restarted): clear it and send the user back to log in.
+      ["token", "display_name", "email"].forEach(k => localStorage.removeItem(k));
+      window.dispatchEvent(new Event("flagsphere:logout"));
+    }
     if (!res.ok) {
       const err = await res.json().catch(() => ({ detail: res.statusText }));
       throw new Error(err.detail || "API Request Failed");

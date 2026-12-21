@@ -1,10 +1,17 @@
 import React, { useState, useEffect, useRef } from "react";
-import { Bell, Moon, Sun, ChevronDown, Globe } from "lucide-react";
-import { useNavigate } from "react-router-dom";
+import { Bell, Moon, Sun, ChevronDown, Globe, Menu } from "lucide-react";
+import { useNavigate, useLocation, Link } from "react-router-dom";
+import { timeAgo, describeAction } from "../lib";
 import { api } from "../api";
 import { useTheme } from "../ThemeContext";
 
-export default function Navbar({ activeEnv, setActiveEnv, onLogout }) {
+const TITLES = { dashboard: "Overview", flags: "Feature Flags", sandbox: "Sandbox", analytics: "Analytics", environments: "Environments",
+  cleanup: "Cleanup", audit: "Audit Log", team: "Team", settings: "Settings" };
+
+export default function Navbar({ activeEnv, setActiveEnv, onLogout, onMenu }) {
+  const { pathname } = useLocation();
+  const [recent, setRecent] = useState([]);
+  const parts = pathname.split("/").filter(Boolean);
   const { theme, toggleTheme } = useTheme();
   const navigate = useNavigate();
   const [environments, setEnvironments] = useState([]);
@@ -14,7 +21,7 @@ export default function Navbar({ activeEnv, setActiveEnv, onLogout }) {
   const userRef   = useRef(null);
 
   const displayName = localStorage.getItem("display_name") || "Admin";
-  const role        = "Feature Manager";
+  const role        = "Member";
 
   const isDark = theme === "dark";
 
@@ -31,11 +38,7 @@ export default function Navbar({ activeEnv, setActiveEnv, onLogout }) {
     return () => document.removeEventListener("mousedown", handler);
   }, []);
 
-  const notifications = [
-    { color: "var(--accent)", text: "New feature rollout started." },
-    { color: "var(--green)", text: "Feature flag updated successfully." },
-    { color: "#f59e0b", text: "Analytics report generated." },
-  ];
+  const loadRecent = () => api.getAuditLogs(null, null).then(l => setRecent(l.slice(0, 5))).catch(() => {});
 
   // Adaptive styles based on theme
   const navBg      = isDark ? "#131720" : "#ffffff";
@@ -52,15 +55,16 @@ export default function Navbar({ activeEnv, setActiveEnv, onLogout }) {
       background: navBg,
       borderBottom: `1px solid ${navBorder}`,
       display: "flex", alignItems: "center", justifyContent: "space-between",
-      padding: "0 24px", position: "sticky", top: 0, zIndex: 100, flexShrink: 0,
+      padding: "0 16px", gap: 8, position: "sticky", top: 0, zIndex: 100, flexShrink: 0,
     }}>
 
-      {/* Left: breadcrumb */}
-      <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 14, color: textColor, fontWeight: 500 }}>
-        <span style={{ fontSize: 16 }}>🏠</span>
-        <span>Dashboard</span>
-        <span style={{ color: mutedColor }}>›</span>
-        <span style={{ color: mutedColor }}>Environment</span>
+      {/* Left: menu button (phones) + where you are */}
+      <div style={{ display: "flex", alignItems: "center", gap: 10, fontSize: 14, color: textColor, fontWeight: 600, minWidth: 0 }}>
+        <button className="menu-btn" onClick={onMenu} aria-label="Open menu" style={{ background: pillBg, border: `1px solid ${pillBorder}`, borderRadius: 8, width: 36, height: 36, alignItems: "center", justifyContent: "center", cursor: "pointer", color: textColor }}>
+          <Menu size={18} />
+        </button>
+        <span className="hide-xs" style={{ whiteSpace: "nowrap" }}>{TITLES[parts[0]] || "FlagSphere"}</span>
+        {parts[0] === "flags" && parts[1] && <><span style={{ color: mutedColor }}>›</span><span className="code hide-sm">{parts[1]}</span></>}
       </div>
 
       {/* Right: controls */}
@@ -73,7 +77,7 @@ export default function Navbar({ activeEnv, setActiveEnv, onLogout }) {
           borderRadius: 8, padding: "6px 12px",
         }}>
           <span style={{ width: 8, height: 8, borderRadius: "50%", background: "var(--green)", display: "inline-block" }} />
-          <Globe size={14} color={mutedColor} />
+          <Globe size={14} color={mutedColor} className="hide-xs" />
           <select
             value={activeEnv}
             onChange={(e) => setActiveEnv(e.target.value)}
@@ -94,15 +98,6 @@ export default function Navbar({ activeEnv, setActiveEnv, onLogout }) {
           </select>
         </div>
 
-        {/* Language */}
-        <div style={{
-          background: pillBg, border: `1px solid ${pillBorder}`,
-          borderRadius: 8, padding: "6px 12px",
-          fontSize: 13, color: textColor,
-        }}>
-          🌐 English
-        </div>
-
         {/* Dark/Light mode toggle — moon or sun */}
         <button
           onClick={toggleTheme}
@@ -120,7 +115,7 @@ export default function Navbar({ activeEnv, setActiveEnv, onLogout }) {
         {/* Bell / Notifications */}
         <div style={{ position: "relative" }} ref={notifsRef}>
           <button
-            onClick={() => { setShowNotifs(p => !p); setShowUser(false); }}
+            onClick={() => { setShowNotifs(p => { if (!p) loadRecent(); return !p; }); setShowUser(false); }} aria-label="Recent activity"
             style={{
               background: pillBg, border: `1px solid ${pillBorder}`,
               borderRadius: 8, width: 36, height: 36,
@@ -129,11 +124,6 @@ export default function Navbar({ activeEnv, setActiveEnv, onLogout }) {
             }}
           >
             <Bell size={16} />
-            <span style={{
-              position: "absolute", top: 6, right: 6,
-              width: 7, height: 7, borderRadius: "50%",
-              background: "var(--red)", border: `1.5px solid ${navBg}`,
-            }} />
           </button>
 
           {showNotifs && (
@@ -144,18 +134,17 @@ export default function Navbar({ activeEnv, setActiveEnv, onLogout }) {
               boxShadow: "0 8px 24px rgba(0,0,0,0.15)", zIndex: 200,
             }}>
               <div style={{ padding: "14px 16px 10px", fontWeight: 700, fontSize: 14, color: textColor, borderBottom: `1px solid ${navBorder}` }}>
-                Notifications
+                Recent activity
               </div>
-              {notifications.map((n, i) => (
-                <div key={i} style={{
-                  display: "flex", alignItems: "flex-start", gap: 10,
-                  padding: "12px 16px",
-                  borderBottom: i < notifications.length - 1 ? `1px solid ${pillBg}` : "none",
-                  cursor: "pointer",
+              {recent.length === 0 && <div style={{ padding: "14px 16px", fontSize: 13, color: mutedColor }}>Nothing yet.</div>}
+              {recent.map((n, i) => (
+                <Link key={n.id} to={`/flags/${n.flag_key}`} onClick={() => setShowNotifs(false)} style={{
+                  display: "block", padding: "10px 16px", textDecoration: "none",
+                  borderBottom: i < recent.length - 1 ? `1px solid ${navBorder}` : "none",
                 }}>
-                  <span style={{ width: 8, height: 8, borderRadius: "50%", background: n.color, flexShrink: 0, marginTop: 5 }} />
-                  <span style={{ fontSize: 13, color: textColor, lineHeight: 1.5 }}>{n.text}</span>
-                </div>
+                  <div style={{ fontSize: 13, color: textColor, lineHeight: 1.4 }}><strong>{n.actor}</strong> {describeAction(n.action)} {n.flag_key}</div>
+                  <div style={{ fontSize: 11, color: mutedColor }}>{timeAgo(n.timestamp)}</div>
+                </Link>
               ))}
             </div>
           )}
@@ -180,11 +169,11 @@ export default function Navbar({ activeEnv, setActiveEnv, onLogout }) {
             }}>
               {displayName.charAt(0).toUpperCase()}
             </div>
-            <div style={{ textAlign: "left" }}>
+            <div className="hide-sm" style={{ textAlign: "left" }}>
               <div style={{ fontSize: 13, fontWeight: 600, color: textColor }}>{displayName}</div>
               <div style={{ fontSize: 11, color: mutedColor }}>{role}</div>
             </div>
-            <ChevronDown size={14} color={mutedColor} />
+            <ChevronDown size={14} color={mutedColor} className="hide-sm" />
           </button>
 
           {showUser && (
@@ -194,20 +183,19 @@ export default function Navbar({ activeEnv, setActiveEnv, onLogout }) {
               border: `1px solid ${navBorder}`, borderRadius: 10,
               boxShadow: "0 8px 24px rgba(0,0,0,0.15)", zIndex: 200,
             }}>
-              {["Profile", "Settings", "Logout"].map((item, i) => (
+              {["Settings", "Logout"].map((item, i) => (
                 <div key={item} onClick={() => {
                   setShowUser(false);
                   if (item === "Logout")   { onLogout && onLogout(); }
-                  if (item === "Profile")  { navigate("/settings"); }
-                  if (item === "Settings") { navigate("/settings"); }
+                                    if (item === "Settings") { navigate("/settings"); }
                 }} style={{
                   padding: "10px 16px", fontSize: 13,
                   color: item === "Logout" ? "var(--red)" : textColor,
                   cursor: "pointer",
-                  borderBottom: i < 2 ? `1px solid ${pillBg}` : "none",
+                  borderBottom: i < 1 ? `1px solid ${pillBg}` : "none",
                   fontWeight: 500,
                 }}>
-                  {item}
+                  {item === "Logout" ? "Log out" : item}
                 </div>
               ))}
             </div>

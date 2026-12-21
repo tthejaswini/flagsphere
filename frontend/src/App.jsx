@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 
 import Sidebar  from "./components/Sidebar";
@@ -22,13 +22,14 @@ import TeamPage         from "./pages/TeamPage";
 // Shell shown when authenticated
 function AuthenticatedShell({ onLogout }) {
   const [activeEnv, setActiveEnv] = useState("development");
+  const [menuOpen, setMenuOpen] = useState(false);
 
   return (
-    <div style={{ display: "flex", height: "100vh", overflow: "hidden", background: "var(--bg-app)" }}>
-      <Sidebar onLogout={onLogout} />
-      <div style={{ flex: 1, display: "flex", flexDirection: "column", overflow: "hidden" }}>
-        <Navbar activeEnv={activeEnv} setActiveEnv={setActiveEnv} onLogout={onLogout} />
-        <main style={{ flex: 1, overflowY: "auto", background: "var(--bg-app)" }}>
+    <div className="shell">
+      <Sidebar open={menuOpen} onClose={() => setMenuOpen(false)} />
+      <div className="shell-main">
+        <Navbar activeEnv={activeEnv} setActiveEnv={setActiveEnv} onLogout={onLogout} onMenu={() => setMenuOpen(true)} />
+        <main className="shell-scroll">
           <Routes>
             <Route path="/dashboard"    element={<DashboardPage  activeEnv={activeEnv} />} />
             <Route path="/flags"        element={<FlagsPage      activeEnv={activeEnv} />} />
@@ -52,6 +53,12 @@ export default function App() {
   const [token, setToken] = useState(() => localStorage.getItem("token"));
 
   const handleLogin  = (newToken) => setToken(newToken);
+  // api.js fires this when the server says the login has expired.
+  useEffect(() => {
+    const out = () => setToken(null);
+    window.addEventListener("flagsphere:logout", out);
+    return () => window.removeEventListener("flagsphere:logout", out);
+  }, []);
   const handleLogout = () => {
     localStorage.removeItem("token");
     localStorage.removeItem("display_name");
