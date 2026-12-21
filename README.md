@@ -1,116 +1,97 @@
-# 🚩 FlagSphere — Feature Flag Management & Release Governance System
+# FlagSphere
 
-## 🌐 Live Demo
+Feature flags and release governance. Turn features on or off without redeploying, roll them out to a share of users, target named users or groups, keep development, staging and production separate, and see who changed what.
 
-| Service | URL |
+**Try it:** open the live site and press **Try the demo**. No sign-up needed.
+
+| | |
 |---|---|
-| **🖥️ Frontend (Live)** | https://frontend-rho-six-lg1cvha1z0.vercel.app |
-| **⚙️ Backend API** | https://web-utility-featureflags.onrender.com |
-| **📖 API Docs (Swagger)** | https://web-utility-featureflags.onrender.com/docs |
-| **📦 GitHub Repo** | https://github.com/tthejaswini/web-utility-featureflags |
+| Live app | https://theja.win/projects/flagsphere/ |
+| API docs (Swagger) | https://web-utility-featureflags.onrender.com/docs |
 
-> ⚠️ **Note:** Backend runs on Render's free tier — it may take **~30 seconds** to wake up after inactivity. Wait a moment and try again if login is slow.
+The backend runs on Render's free plan, so the first request after a quiet period can take about 30 seconds.
 
----
+## What it does
 
-## 🛠️ Technology Stack
+- **Flags:** boolean, string, number or JSON values, with a one-click on/off switch.
+- **Gradual rollouts:** release to 5%, then 50%, then everyone. Each user is placed in a fixed bucket from a SHA-256 hash, so their answer never flickers.
+- **Targeting:** serve a feature to named users or groups first.
+- **Environments:** independent settings per environment, plus a side-by-side comparison.
+- **Sandbox:** ask what any user would get and why, or run 50 made-up users to see how many a rollout reaches.
+- **Analytics:** how often each flag is evaluated, by hour.
+- **Audit log:** every change with the person, time and a before/after diff.
+- **Cleanup:** finds flags that have been off or unchanged for over 30 days.
 
-| Layer | Technology |
-|---|---|
-| **Backend** | FastAPI, SQLAlchemy ORM, SQLite, Pydantic V2 |
-| **Auth** | JWT Bearer Tokens, bcrypt password hashing |
-| **Frontend** | React.js (Vite), React Router v6, Recharts, Lucide Icons |
-| **Caching** | Redis (falls back to in-memory if unavailable) |
-| **Deployment** | Vercel (frontend) + Render (backend) |
+## How a decision is made
 
----
+`POST /evaluate` checks rules in this order and stops at the first match:
 
-## 🚀 Quick Start (Local Development)
+1. Flag switched off → default value (`FLAG_DISABLED`)
+2. User on the named list (`USER_WHITELIST_MATCH`)
+3. User in a targeted group (`GROUP_TARGETING_MATCH`)
+4. User inside the rollout percentage (`PERCENTAGE_ROLLOUT_MATCH`)
+5. Environment override (`ENVIRONMENT_OVERRIDE`)
+6. Otherwise the default value (`DEFAULT_FALLBACK`)
 
-### 1. Clone the repo
 ```bash
-git clone https://github.com/tthejaswini/web-utility-featureflags.git
-cd web-utility-featureflags
+curl -X POST https://web-utility-featureflags.onrender.com/evaluate \
+  -H 'Content-Type: application/json' \
+  -d '{"flag_key":"checkout_v2_flow","environment":"production","user_context":{"user_id":"user_101"}}'
 ```
 
-### 2. Start Backend
+`/evaluate` and `/health` are public so your apps can call them. Everything else needs a login.
+
+## Stack
+
+FastAPI, SQLAlchemy, SQLite, Pydantic v2, JWT (python-jose) and bcrypt on the backend. React 18, Vite, React Router, Recharts and Lucide icons on the frontend. Redis is optional; without it the app uses an in-memory cache.
+
+## Run it locally
+
 ```bash
+# 1. API  (http://localhost:8000, docs at /docs)
 cd backend
+python -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
-python -m uvicorn app.main:app --reload --port 8000
-```
-- API: `http://localhost:8000`
-- Swagger Docs: `http://localhost:8000/docs`
+uvicorn app.main:app --reload --port 8000
 
-### 3. Start Frontend
-```bash
+# 2. Website  (http://localhost:5173)
 cd frontend
 npm install
 npm run dev
 ```
-- App: `http://localhost:3000`
 
----
+The first start creates three environments, four example flags and a `demo` user (password `demo1234`). Copy `backend/.env.example` and `frontend/.env.example` to change settings.
 
-## ⚡ Core Features
+## Tests
 
-- 🚩 **Feature Flag Management** — Create/toggle boolean, string, number, JSON flags instantly
-- 🎯 **Smart User Targeting** — Whitelist specific users or groups (beta testers, premium users)
-- 📈 **Gradual Rollouts** — Deterministic % rollouts using SHA-256 hash (no flickering)
-- 🌐 **Multi-Environment** — Dev / Staging / Production with independent overrides
-- 📋 **Full Audit Trail** — Every change logged with actor, timestamp, and JSON diff
-- 📊 **Usage Analytics** — Flag evaluation counts and environment distribution charts
-- 🧹 **Tech Debt Cleanup** — Surface stale/fully-rolled-out flags automatically
-- 🔐 **Auth System** — Register/Login with JWT, change password, profile settings
+```bash
+cd backend && pip install pytest httpx && pytest      # 25 API and engine tests, throwaway database
 
----
-
-## ⚙️ Evaluation Priority Engine
-
-When calling `POST /evaluate`, rules fire in this order:
-
-1. `FLAG_DISABLED` — returns default if flag is off
-2. `USER_WHITELIST_MATCH` — explicit user ID match
-3. `GROUP_TARGETING_MATCH` — group membership match
-4. `PERCENTAGE_ROLLOUT_MATCH` — deterministic SHA-256 bucket
-5. `ENVIRONMENT_OVERRIDE` — per-environment override value
-6. `DEFAULT_FALLBACK` — flag's default value
-
----
-
-## 📁 Project Structure
-
-```
-web-utility-featureflags/
-├── backend/
-│   ├── app/
-│   │   ├── core/        # DB, auth, config
-│   │   ├── models/      # SQLAlchemy models
-│   │   ├── routers/     # API route handlers
-│   │   ├── schemas/     # Pydantic schemas
-│   │   └── services/    # Business logic + SDK
-│   ├── tests/
-│   ├── requirements.txt
-│   └── Procfile
-├── frontend/
-│   ├── src/
-│   │   ├── components/  # Navbar, Sidebar
-│   │   ├── pages/       # All page components
-│   │   └── api.js       # API client
-│   └── vercel.json
-├── render.yaml
-└── README.md
+# Browser smoke test: sign-up, login, toggle, rollout, sandbox, analytics, audit, phone menu
+cd frontend && npm i -D playwright && npx playwright install chromium && node e2e/smoke.mjs
 ```
 
----
+## Deploying
 
-## 🔑 Getting Started on the Live Site
+- **Backend (Render):** `render.yaml` sets it up. It generates `JWT_SECRET_KEY` and limits browser access with `CORS_ORIGINS`. Add your site's address there.
+- **Frontend:** `npm run build` then upload `frontend/dist`. Set `VITE_API_URL` to the API address when building. If the site lives under a path, also set `VITE_BASE_PATH`, and make sure the host sends unknown paths under it to `index.html`.
+- SQLite on Render's free plan is wiped when the service restarts. The example data and the demo user are recreated at start-up, but accounts you registered are not. Use a PostgreSQL `DATABASE_URL` to keep them.
 
-1. Open **https://frontend-rho-six-lg1cvha1z0.vercel.app**
-2. Click **"Create Account"** — register with any username, email & password
-3. Sign in → access the full dashboard
-4. Create feature flags, set targeting rules, view analytics & audit logs
+## Project layout
 
----
+```
+backend/app/
+  core/       settings, database, login tokens, Redis wrapper
+  models/     database tables
+  routers/    HTTP endpoints (flags, targeting, evaluate, audit, ...)
+  services/   the decision engine, audit, cache, analytics, cleanup
+backend/tests/
+frontend/src/
+  pages/      one file per screen
+  components/ sidebar, top bar, login layout
+  api.js      every call to the API
+  lib.js      small shared helpers
+frontend/e2e/ browser smoke test
+```
 
-*Built as part of Infosys Internship Project · 2026*
+*Built as part of an Infosys internship project, 2026.*

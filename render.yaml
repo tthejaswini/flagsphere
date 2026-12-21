@@ -5,9 +5,17 @@ services:
     rootDir: backend
     buildCommand: pip install -r requirements.txt
     startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
     envVars:
       - key: PYTHON_VERSION
         value: 3.11.0
-      - key: DATABASE_URL
-        generateValue: false
+      # Signs login tokens. Generated once by Render and kept secret.
+      - key: JWT_SECRET_KEY
+        generateValue: true
+      # Only these websites may call the API from a browser (comma separated).
+      - key: CORS_ORIGINS
+        value: https://theja.win
+      # No Redis on the free plan: use the built-in in-memory cache.
+      - key: REDIS_ENABLED
+        value: "false"
     autoDeploy: true
